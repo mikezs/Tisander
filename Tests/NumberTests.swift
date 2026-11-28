@@ -163,4 +163,32 @@ class NumberTests: TisanderTest {
             XCTAssertEqual(e as? SerializationError, SerializationError.invalidArrayElement)
         }
     }
+    
+    func testLargeInt() {
+        // 9007199254740993 can not be represented exactly as Double
+        let input = """
+[9007199254740993, 9223372036854775807, -9223372036854775808]
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json[0] as? Int, 9007199254740993)
+        XCTAssertEqual(json[1] as? Int, Int.max)
+        XCTAssertEqual(json[2] as? Int, Int.min)
+    }
+    
+    func testNumbersOutOfIntRange() {
+        // these numbers caused a crash when converting them to Int
+        let input = """
+[9223372036854775808, -9223372036854775809, 1e19, -1e19, 1e300]
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json[0] as? Double, 9223372036854775808.0)
+        XCTAssertEqual(json[1] as? Double, -9223372036854775809.0)
+        XCTAssertEqual(json[2] as? Double, 1e19)
+        XCTAssertEqual(json[3] as? Double, -1e19)
+        XCTAssertEqual(json[4] as? Double, 1e300)
+    }
 }

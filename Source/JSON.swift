@@ -529,6 +529,7 @@ open class JSON {
      */
     private func numberParser(_ jsonString: String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
         let startingIndex = index
+        var isInteger = true
         
         // When number is negative i.e. starts with "-"
         if jsonString[startingIndex] == "-" {
@@ -546,6 +547,7 @@ open class JSON {
             guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
             
             index = jsonString.index(after: index)
+            isInteger = false
             
             guard isDigit(jsonString[index]) else {
                 throw SerializationError.invalidNumberMissingFractionalElement
@@ -559,6 +561,7 @@ open class JSON {
             guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
             
             index = jsonString.index(after: index)
+            isInteger = false
             
             if jsonString[index] == "-" || jsonString[index] == "+" {
                 index = jsonString.index(after: index)
@@ -571,9 +574,22 @@ open class JSON {
             consumeNumber(jsonString,index: &index)
         }
         
-        guard let double = Double(jsonString[startingIndex ..< index]) else { return nil }
+        let literal = jsonString[startingIndex ..< index]
         
-        return (double.truncatingRemainder(dividingBy: 1.0) == 0.0 && double <= Double(Int.max)) ? Int(double) : double
+        // integer literals are parsed directly, a Double can not represent all Int values exactly
+        if isInteger, let int = Int(literal) {
+            return int
+        }
+        
+        guard let double = Double(literal) else { return nil }
+        
+        // integral values like 1e2 or 5.0 are returned as Int if they fit into Int, all other values (e.g. 1e30) as Double
+        // (integer literals which do not fit into Int are kept as Double: their rounded value may fit into Int)
+        if !isInteger, double.truncatingRemainder(dividingBy: 1.0) == 0.0, let int = Int(exactly: double) {
+            return int
+        }
+        
+        return double
     }
     
     /**
