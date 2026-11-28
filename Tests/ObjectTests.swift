@@ -108,4 +108,14 @@ class ObjectTests: TisanderTest {
             XCTAssertEqual(e as? SerializationError, SerializationError.invalidJSON)
         }
     }
+    
+    func testCarriageReturnWhitespace() {
+        let input = "{\r\n\t\"a\": \"b\",\r\n\t\"c\": [1,\r2]\r\n}\r\n"
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json.keys ?? [], ["a", "c"])
+        XCTAssertEqual(json["a"] as? String, "b")
+        XCTAssertEqual(json["c"]?[1] as? Int, 2)
+    }
 }

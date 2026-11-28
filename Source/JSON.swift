@@ -464,7 +464,8 @@ open class JSON {
      - returns: boolean
      */
     private func isSpace(_ character: Character) -> Bool {
-        return [" ", "\t", "\n"].contains(character)
+        // "\r\n" is a single Character (grapheme cluster) in Swift
+        return [" ", "\t", "\n", "\r", "\r\n"].contains(character)
     }
     
     /**
