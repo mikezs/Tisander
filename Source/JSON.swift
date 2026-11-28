@@ -120,6 +120,21 @@ public extension Value {
     public var values: [Value]? {
         return (self as? [JSON.ArrayElement])?.map { $0.value } ?? (self as? [JSON.ObjectElement])?.map { $0.value }
     }
+    
+    /// The value if it is an object. Unlike `as? JSONObject`, an empty array is not considered to be an object.
+    public var asObject: JSONObject? {
+        return type(of: self) == JSONObject.self ? (self as! JSONObject) : nil
+    }
+    
+    /// The value if it is an array. Unlike `as? JSONArray`, an empty object is not considered to be an array.
+    public var asArray: JSONArray? {
+        return type(of: self) == JSONArray.self ? (self as! JSONArray) : nil
+    }
+    
+    /// true if the value is null
+    public var isNull: Bool {
+        return self is JSON.NULL
+    }
 }
 
 public extension Array where Element == JSON.ObjectElement {
