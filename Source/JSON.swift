@@ -133,16 +133,37 @@ extension Int: Value, JSONStringRepresentable {
 extension Double: Value, JSONStringRepresentable {
     /**
      Return the string representation of this double precision floating point number
-     - returns: double as string. Uses default system number formatter
+     - returns: double as string. Uses default system number formatter. JSON has no representation for infinity and NaN, so they are written as null
      */
-    func stringRepresentation() -> String { return String(self) }
+    func stringRepresentation() -> String { return isFinite ? String(self) : "null" }
 }
 extension String: Value, JSONStringRepresentable {
     /**
-     Return the string
-     - returns: string in quotes
+     Return the string as JSON string literal
+     - returns: string in quotes, with quotes, backslashes and control characters escaped
      */
-    func stringRepresentation() -> String { return "\"\(self)\"" }
+    func stringRepresentation() -> String {
+        var escaped = "\""
+        for scalar in unicodeScalars {
+            switch scalar {
+            case "\"": escaped.append("\\\"")
+            case "\\": escaped.append("\\\\")
+            case "\n": escaped.append("\\n")
+            case "\r": escaped.append("\\r")
+            case "\t": escaped.append("\\t")
+            case "\u{08}": escaped.append("\\b")
+            case "\u{0C}": escaped.append("\\f")
+            default:
+                if scalar.value < 0x20 {
+                    escaped.append(String(format: "\\u%04x", scalar.value))
+                } else {
+                    escaped.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        escaped.append("\"")
+        return escaped
+    }
 }
 extension JSON.ArrayElement: JSONElement, JSONStringRepresentable {
     /**
@@ -156,7 +177,7 @@ extension JSON.ObjectElement: JSONElement, JSONStringRepresentable {
      Return the string representation of this object
      - returns: string representation of this object with a "key":value
      */
-    func stringRepresentation() -> String { return "\"\(self.key)\":\(self.value.stringRepresentation())" }
+    func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.stringRepresentation())" }
 }
 extension JSON.NULL: Value, JSONStringRepresentable {
     /**

@@ -108,4 +108,43 @@ class ToStringTests: TisanderTest {
 """
         XCTAssertEqual(toString(input: input), input)
     }
+    
+    func testEscapedString() {
+        let input = """
+["quote \\" backslash \\\\ newline \\n tab \\t cr \\r bs \\b ff \\f ctrl \\u0001 slash / unicode äö€😀"]
+"""
+        self.input(input, equals: """
+["quote \\" backslash \\\\ newline \\n tab \\t cr \\r bs \\b ff \\f ctrl \\u0001 slash / unicode äö€😀"]
+""")
+    }
+    
+    func testEscapedKey() {
+        self.input("{\"a\\\"b\":1}", equals: "{\"a\\\"b\":1}")
+    }
+    
+    func testRoundTrip() {
+        // the output must be valid JSON which is parsed to the same values
+        let input = """
+{"text":"C:\\\\temp\\n\\"x\\"","list":["\\u20ac",1,2.5,true,null]}
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        var reparsed: Value
+        do { reparsed = try JSON.parse(string: json.toJSONString()) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(reparsed["text"] as? String, "C:\\temp\n\"x\"")
+        XCTAssertEqual(reparsed["list"]?[0] as? String, "€")
+        XCTAssertEqual(reparsed.toJSONString(), json.toJSONString())
+        
+        guard let foundation = (try? JSONSerialization.jsonObject(with: json.toJSONString().data(using: .utf8)!, options: [])) as? [String: Any] else {
+            XCTFail("output is not valid JSON for JSONSerialization")
+            return
+        }
+        XCTAssertEqual(foundation["text"] as? String, "C:\\temp\n\"x\"")
+    }
+    
+    func testInfiniteDouble() {
+        self.input("[1e400,-1e400]", equals: "[null,null]")
+    }
 }
