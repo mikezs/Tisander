@@ -31,10 +31,10 @@ public enum SerializationError: String, Error {
 }
 
 /// Element of JSON structure, can be an array element or a key/value
-internal protocol JSONElement: Value {}
+public protocol JSONElement: Value {}
 
 /// Any value for JSON, can be Object, array, number, string, boolean or null
-public protocol Value {
+public protocol Value: JSONStringRepresentable {
     /**
      Subscript for getting values from keys
      - parameter key: key for value
@@ -50,7 +50,7 @@ public protocol Value {
 }
 
 /// Protocol to provide a string representation of the JSON structure
-internal protocol JSONStringRepresentable {
+public protocol JSONStringRepresentable {
     /**
      String representation of the JSON
      - returns: string with the json sub-value
@@ -60,17 +60,18 @@ internal protocol JSONStringRepresentable {
 
 extension Value {
     /**
-     Convert a JSON object or array into a string
-     - returns: String representation of the entire object
+     Convert a JSON value (object, array, string, number, boolean or null) into a JSON string
+     - returns: JSON representation of the value
      */
     public func toJSONString() -> String {
-        if type(of: self) is [JSON.ObjectElement].Type {
-            return (self as? [JSON.ObjectElement])?.stringRepresentation() ?? ""
-        } else if type(of: self) is [JSON.ArrayElement].Type {
-            return (self as? [JSON.ArrayElement])?.stringRepresentation() ?? ""
-        }
-        
-        return ""
+        return stringRepresentation()
+    }
+    /**
+     Convert a JSON value into UTF-8 encoded JSON data
+     - returns: JSON representation of the value
+     */
+    public func toJSONData() -> Data {
+        return Data(stringRepresentation().utf8)
     }
 }
 
@@ -116,33 +117,33 @@ public extension Value {
     }
 }
 
-extension Bool: Value, JSONStringRepresentable {
+extension Bool: Value {
     /**
      Return the string representation of this boolean
      - returns: either 'true' or 'false'
      */
-    func stringRepresentation() -> String { return self ? "true" : "false" }
+    public func stringRepresentation() -> String { return self ? "true" : "false" }
 }
-extension Int: Value, JSONStringRepresentable {
+extension Int: Value {
     /**
      Return the string representation of this integer
      - returns: integer as string
      */
-    func stringRepresentation() -> String { return String(self) }
+    public func stringRepresentation() -> String { return String(self) }
 }
-extension Double: Value, JSONStringRepresentable {
+extension Double: Value {
     /**
      Return the string representation of this double precision floating point number
      - returns: double as string. Uses default system number formatter. JSON has no representation for infinity and NaN, so they are written as null
      */
-    func stringRepresentation() -> String { return isFinite ? String(self) : "null" }
+    public func stringRepresentation() -> String { return isFinite ? String(self) : "null" }
 }
-extension String: Value, JSONStringRepresentable {
+extension String: Value {
     /**
      Return the string as JSON string literal
      - returns: string in quotes, with quotes, backslashes and control characters escaped
      */
-    func stringRepresentation() -> String {
+    public func stringRepresentation() -> String {
         var escaped = "\""
         for scalar in unicodeScalars {
             switch scalar {
@@ -165,26 +166,26 @@ extension String: Value, JSONStringRepresentable {
         return escaped
     }
 }
-extension JSON.ArrayElement: JSONElement, JSONStringRepresentable {
+extension JSON.ArrayElement: JSONElement {
     /**
      Return the string representation of this array element
      - returns: string representation of this array element
      */
     func stringRepresentation() -> String { return "\(self.value.stringRepresentation())" }
 }
-extension JSON.ObjectElement: JSONElement, JSONStringRepresentable {
+extension JSON.ObjectElement: JSONElement {
     /**
      Return the string representation of this object
      - returns: string representation of this object with a "key":value
      */
     func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.stringRepresentation())" }
 }
-extension JSON.NULL: Value, JSONStringRepresentable {
+extension JSON.NULL: Value {
     /**
      Return the string representation of this null
      - returns: "null"
      */
-    func stringRepresentation() -> String { return "null" }
+    public func stringRepresentation() -> String { return "null" }
 }
 
 extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement {
@@ -192,7 +193,7 @@ extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement
      Return the string representation of this JSON structure
      - returns: string representation of this JSON structure
      */
-    func stringRepresentation() -> String {
+    public func stringRepresentation() -> String {
         if Array.Element.self == JSON.ObjectElement.self {
             return "{\( (self as? [JSON.ObjectElement])?.map { $0.stringRepresentation() }.joined(separator: ",") ?? "" )}"
         } else if Array.Element.self == JSON.ArrayElement.self {
@@ -213,7 +214,7 @@ open class JSON {
     /// Array element representation
     struct ArrayElement {
         /// Array element value
-        let value: Value & JSONStringRepresentable
+        let value: Value
     }
     
     /// Object element representation
@@ -221,7 +222,7 @@ open class JSON {
         /// Object element key
         let key: String
         /// Object element value
-        let value: Value & JSONStringRepresentable
+        let value: Value
     }
     
     public static func parse(data: Data) throws -> Value {
@@ -356,7 +357,7 @@ open class JSON {
      - returns: a JSON value
      - throws: `SerializationError`
      */
-    private func valueParser(_ jsonString:String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
+    private func valueParser(_ jsonString:String, index: inout String.Index) throws -> (Value)? {
         _ = spaceParser(jsonString, index: &index)
         
         guard let value = try elemParser(jsonString, index: &index) else { return nil }
@@ -442,7 +443,7 @@ open class JSON {
      - returns: element
      - throws: `SerializationError`
      */
-    private func elemParser(_ jsonString:String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
+    private func elemParser(_ jsonString:String, index: inout String.Index) throws -> (Value)? {
         guard index != jsonString.endIndex else { throw SerializationError.unexpectedEndOfFile }
         _ = spaceParser(jsonString, index: &index)
         
@@ -548,7 +549,7 @@ open class JSON {
      - returns: Number value, usually either `Double` or `Int`
      - throws: `SerializationError`
      */
-    private func numberParser(_ jsonString: String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
+    private func numberParser(_ jsonString: String, index: inout String.Index) throws -> (Value)? {
         let startingIndex = index
         var isInteger = true
         

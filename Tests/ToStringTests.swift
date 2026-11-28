@@ -147,4 +147,31 @@ class ToStringTests: TisanderTest {
     func testInfiniteDouble() {
         self.input("[1e400,-1e400]", equals: "[null,null]")
     }
+    
+    func testScalarValues() {
+        // every value can be converted, not only objects and arrays
+        let input = """
+{"string":"a\\"b","int":1,"double":1.5,"bool":true,"null":null,"array":[1],"object":{"a":1}}
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json["string"]?.toJSONString(), "\"a\\\"b\"")
+        XCTAssertEqual(json["int"]?.toJSONString(), "1")
+        XCTAssertEqual(json["double"]?.toJSONString(), "1.5")
+        XCTAssertEqual(json["bool"]?.toJSONString(), "true")
+        XCTAssertEqual(json["null"]?.toJSONString(), "null")
+        XCTAssertEqual(json["array"]?.toJSONString(), "[1]")
+        XCTAssertEqual(json["object"]?.toJSONString(), "{\"a\":1}")
+    }
+    
+    func testToJSONData() {
+        let input = """
+{"a":"ä"}
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json.toJSONData(), input.data(using: .utf8))
+    }
 }
