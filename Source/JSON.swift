@@ -588,55 +588,96 @@ open class JSON {
         
         index = jsonString.index(after: index)
         let startingIndex = index
+        var parsedString = ""
         
+        // escape sequences are decoded while scanning, so that every sequence is only decoded once
         while index != jsonString.endIndex {
-            if jsonString[index] == "\\" {
-                index = jsonString.index(after: index)
-                if jsonString[index] == "\"" || jsonString[index] == "\\" {
-                    index = jsonString.index(after: index)
-                } else {
-                    continue
-                }
-            } else if jsonString[index] == "\"" {
-                break
-            } else {
-                index = jsonString.index(after: index)
+            let character = jsonString[index]
+            index = jsonString.index(after: index)
+            
+            if character == "\"" {
+                return parsedString
+            }
+            guard character == "\\" else {
+                parsedString.append(character)
+                continue
+            }
+            guard index != jsonString.endIndex else { break }
+            
+            let escapedCharacter = jsonString[index]
+            index = jsonString.index(after: index)
+            
+            switch escapedCharacter {
+            case "\"": parsedString.append("\"")
+            case "\\": parsedString.append("\\")
+            case "/": parsedString.append("/")
+            case "b": parsedString.append("\u{08}")
+            case "f": parsedString.append("\u{0C}")
+            case "n": parsedString.append("\n")
+            case "r": parsedString.append("\r")
+            case "t": parsedString.append("\t")
+            case "u": parsedString.unicodeScalars.append(try unicodeEscapeParser(jsonString, index: &index))
+            default:
+                // unknown escape sequence: keep it as it is
+                parsedString.append("\\")
+                parsedString.append(escapedCharacter)
             }
         }
         
-        var parsedString = String(jsonString[startingIndex ..< index])
-            .replacingOccurrences(of: "\\/", with: "/", range: nil)
-            .replacingOccurrences(of: "\\\\", with: "\\", range: nil)
-            .replacingOccurrences(of: "\\n", with: "\n", range: nil)
-            .replacingOccurrences(of: "\\t", with: "\t", range: nil)
-            .replacingOccurrences(of: "\\r", with: "\r", range: nil)
-            .replacingOccurrences(of: "\\\"", with: "\"", range: nil)
-        if let hexEncodedUnicodeCharRegex = try? NSRegularExpression(pattern: "\\\\u[0-9A-Fa-f]{4}") {
-            let parsedStringNs = parsedString as NSString
-            for match in hexEncodedUnicodeCharRegex.matches(in: parsedString, range: NSMakeRange(0, parsedStringNs.length)) {
-                let matchString = parsedStringNs.substring(with: match.range) as String
-                let matchStringHex = matchString.suffix(4)
-                var replaceData = Data()
-                if let byte = UInt8(matchStringHex.prefix(2), radix: 16), byte > 0 {
-                    replaceData.append(contentsOf: [byte])
-                }
-                if let byte = UInt8(matchStringHex.suffix(2), radix: 16), byte > 0 {
-                    replaceData.append(contentsOf: [byte])
-                }
-                if let replacementString = String(data: replaceData, encoding: .isoLatin1) {
-                    parsedString = parsedString.replacingOccurrences(of: matchString, with: replacementString)
-                }
-            }
+        index = startingIndex
+        throw SerializationError.unterminatedString
+    }
+    
+    /**
+     Parses the 4 hex digits of a \u escape sequence
+     
+     - parameter jsonString: String representation of JSON
+     - parameter index: Current index in json document
+     - returns: value of the hex digits
+     - throws: `SerializationError`
+     */
+    private func hexParser(_ jsonString: String, index: inout String.Index) throws -> UInt32 {
+        var value: UInt32 = 0
+        for _ in 0 ..< 4 {
+            guard index != jsonString.endIndex else { throw SerializationError.unterminatedString }
+            guard jsonString[index].isASCII, let digit = jsonString[index].hexDigitValue else { throw SerializationError.invalidJSON }
+            value = value << 4 | UInt32(digit)
+            index = jsonString.index(after: index)
+        }
+        return value
+    }
+    
+    /**
+     Parses a \u escape sequence (the index is located after the "u")
+     
+     Characters outside the Basic Multilingual Plane are encoded as UTF-16 surrogate pair (two \u escape sequences).
+     Invalid surrogates are replaced by the Unicode replacement character.
+     
+     - parameter jsonString: String representation of JSON
+     - parameter index: Current index in json document
+     - returns: the decoded unicode scalar
+     - throws: `SerializationError`
+     */
+    private func unicodeEscapeParser(_ jsonString: String, index: inout String.Index) throws -> Unicode.Scalar {
+        let replacementCharacter: Unicode.Scalar = "\u{FFFD}"
+        let code = try hexParser(jsonString, index: &index)
+        
+        if code >= 0xDC00 && code < 0xE000 {
+            // low surrogate without high surrogate
+            return replacementCharacter
+        }
+        guard code >= 0xD800 && code < 0xDC00 else {
+            return Unicode.Scalar(code) ?? replacementCharacter
         }
         
-        guard index != jsonString.endIndex else {
-            index = startingIndex
-            throw SerializationError.unterminatedString
-        }
+        // high surrogate, must be followed by a low surrogate
+        guard jsonString[index...].hasPrefix("\\u") else { return replacementCharacter }
+        var lowIndex = jsonString.index(index, offsetBy: 2)
+        let low = try hexParser(jsonString, index: &lowIndex)
+        guard low >= 0xDC00 && low < 0xE000 else { return replacementCharacter }
         
-        index = jsonString.index(after: index)
-        
-        return parsedString
+        index = lowIndex
+        return Unicode.Scalar(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)) ?? replacementCharacter
     }
     
     /**
