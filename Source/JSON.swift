@@ -297,12 +297,12 @@ open class JSON {
     }
     
     public static func parse(data: Data) throws -> Value {
-        let str = String(data: data, encoding: .utf8)
-        if let str = str {
-            return try JSON.parse(string: str)
-        } else {
+        // documents which are not valid UTF-8 are rejected
+        guard String(data: data, encoding: .utf8) != nil else {
             throw SerializationError.invalidJSON
         }
+        var parser = Parser(bytes: [UInt8](data))
+        return try parser.parseDocument()
     }
     
     /**
@@ -313,21 +313,8 @@ open class JSON {
      - throws: `SerializationError`
      */
     public static func parse(string: String) throws -> Value {
-        
-        let json = JSON()
-        
-        var index = string.startIndex
-        
-        // Run space parser to remove beginning spaces
-        _ = json.spaceParser(string, index: &index)
-        
-        if let arrayElements = try json.arrayParser(string, index: &index) {
-            return arrayElements
-        } else if let objectElements = try json.objectParser(string, index: &index) {
-            return objectElements
-        }
-        
-        throw SerializationError.invalidJSON
+        var parser = Parser(bytes: Array(string.utf8))
+        return try parser.parseDocument()
     }
     
     /**
@@ -353,539 +340,309 @@ open class JSON {
     }
     
     /**
-     Function to parse object
+     Recursive descent parser working on the UTF-8 bytes of the document
      
-     Starts by checking for a {
-     Next checks for the key of the object
-     finally the value of the key
-     Uses - KeyParser,SpaceParser,valueParser and endofsetParser
-     Finally checks for the end of the main Object with a }
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: An array of `ObjectElemet`s
-     - throws: `SerializationError.unterminatedObject`
+     Working on bytes instead of Characters is faster and avoids that Swift's grapheme clustering
+     merges syntax characters with the following character (e.g. a quote followed by a combining mark).
      */
-    private func objectParser(_ jsonString: String, index: inout String.Index) throws -> [ObjectElement]? {
-        guard index != jsonString.endIndex, jsonString[index] == "{" else { return nil }
+    private struct Parser {
+        let bytes: [UInt8]
+        var pos = 0
         
-        var parsedDict = [ObjectElement]()
-        index = jsonString.index(after: index)
+        init(bytes: [UInt8]) {
+            self.bytes = bytes
+        }
         
-        while true {
-            if let key = try keyParser(jsonString,index: &index) {
-                _ = spaceParser(jsonString, index: &index)
-                
-                guard let _ = colonParser(jsonString, index: &index) else { return nil }
-                
-                if let value = try valueParser(jsonString, index: &index) {
-                    parsedDict.append(ObjectElement(key: key, value: value))
-                }
-                
-                _ = spaceParser(jsonString, index: &index)
-                
-                if let _ = endOfSetParser(jsonString, index: &index) {
-                    return parsedDict
-                }
-            } else if index == jsonString.endIndex {
-                throw SerializationError.unterminatedObject
-            } else if jsonString[index] == "}" || isSpace(jsonString[index]) {
-                _ = spaceParser(jsonString, index: &index)
-                
-                guard let _ = endOfSetParser(jsonString, index: &index) else {
-                    throw SerializationError.unterminatedObject
-                }
-                
-                return parsedDict
-            } else {
-                break
+        /**
+         Parse the document; the root must be an object or array
+         
+         - returns: An array of `ArrayElement`s or `ObjectElemet`s
+         - throws: `SerializationError`
+         */
+        mutating func parseDocument() throws -> Value {
+            // skip UTF-8 byte order mark
+            if bytes.count >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF { pos = 3 }
+            skipSpace()
+            if let array = try parseArray() {
+                return array
+            } else if let object = try parseObject() {
+                return object
             }
+            throw SerializationError.invalidJSON
         }
         
-        return nil
-    }
-    
-    /**
-     Function to check key value in an object
-     
-     Uses SpaceParser and StringParser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Key string or nil
-     - throws: `SerializationError`
-     */
-    private func keyParser(_ jsonString: String, index: inout String.Index) throws -> String? {
-        _ = spaceParser(jsonString, index: &index)
+        private func isSpace(_ b: UInt8) -> Bool {
+            return b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D
+        }
+        private mutating func skipSpace() {
+            while pos < bytes.count && isSpace(bytes[pos]) { pos += 1 }
+        }
+        private func peek() -> UInt8? {
+            return pos < bytes.count ? bytes[pos] : nil
+        }
+        private func isDigit(_ b: UInt8?) -> Bool {
+            guard let b = b else { return false }
+            return b >= UInt8(ascii: "0") && b <= UInt8(ascii: "9")
+        }
         
-        return try stringParser(jsonString, index: &index) ?? nil
-    }
-    
-    /**
-     Function to check for a colon
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Colon or null
-     */
-    @discardableResult
-    private func colonParser(_ jsonString: String, index: inout String.Index) -> String? {
-        guard index != jsonString.endIndex, jsonString[index] == ":" else { return nil }
-        
-        index = jsonString.index(after: index)
-        
-        return ":"
-    }
-    
-    /**
-     Function to check value in an object
-     
-     SpaceParser to remove spaces
-     pass it to the elemParser
-     stores the returned element in a variable called value
-     after which the string is then passed to the space and comma parser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: a JSON value
-     - throws: `SerializationError`
-     */
-    private func valueParser(_ jsonString:String, index: inout String.Index) throws -> (Value)? {
-        _ = spaceParser(jsonString, index: &index)
-        
-        guard let value = try elemParser(jsonString, index: &index) else { return nil }
-        
-        _ = spaceParser(jsonString, index: &index)
-        _ = commaParser(jsonString, index: &index)
-        
-        return value
-    }
-    
-    /**
-     Function to check end of object
-     
-     Checks for a }
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: a closing curley brace
-     */
-    @discardableResult
-    private func endOfSetParser(_ jsonString:String, index: inout String.Index) -> Bool? {
-        guard jsonString[index] == "}" else { return nil }
-        
-        index = jsonString.index(after: index)
-        
-        return true
-    }
-    
-    /**
-     Function to parser an array
-     
-     Starts by checking for a [
-     After which it is passed to an elemParser store the returned value in another array called parsed array
-     Uses elemParser,SpaceParser,commaParser,endOfArrayParser
-     Finally checks for a ] to mark the end of the array
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: an array of elements
-     - throws: `SerializationError`
-     */
-    private func arrayParser(_ jsonString: String, index: inout String.Index) throws -> [ArrayElement]? {
-        guard jsonString[index] == "[" else { return nil }
-        
-        var parsedArray = [ArrayElement]()
-        index = jsonString.index(after: index)
-        
-        while true {
-            if let returnedElem = try elemParser(jsonString, index: &index) {
-                parsedArray.append(ArrayElement(value: returnedElem))
-                _ = spaceParser(jsonString, index: &index)
-                
-                if let _ = commaParser(jsonString, index: &index) {
-                    
-                } else if let _ = endOfArrayParser(jsonString, index: &index) {
-                    return parsedArray
-                } else {
-                    return nil
-                }
-            } else if index == jsonString.endIndex {
-                throw SerializationError.unterminatedArray
-            } else if jsonString[index] == "]" || isSpace(jsonString[index]) {
-                _ = spaceParser(jsonString, index: &index)
-                
-                guard let _ = endOfArrayParser(jsonString, index: &index) else {
-                    throw SerializationError.unterminatedArray
-                }
-                
-                return parsedArray
-            } else {
-                throw SerializationError.invalidArrayElement
+        /// consumes the literal if it is at the current position
+        private mutating func consume(literal: String, caseInsensitive: Bool = false) -> Bool {
+            let literalBytes = Array(literal.utf8)
+            guard pos + literalBytes.count <= bytes.count else { return false }
+            for (i, b) in literalBytes.enumerated() {
+                let actual = caseInsensitive ? bytes[pos + i] | 0x20 : bytes[pos + i]
+                if actual != b { return false }
             }
-        }
-    }
-    
-    /**
-     Parsing elements in Array or value in a key/value pair
-     
-     Uses StringParser,numberParser,arrayParser,objectParser and nullParser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: element
-     - throws: `SerializationError`
-     */
-    private func elemParser(_ jsonString:String, index: inout String.Index) throws -> (Value)? {
-        guard index != jsonString.endIndex else { throw SerializationError.unexpectedEndOfFile }
-        _ = spaceParser(jsonString, index: &index)
-        
-        if let value = try stringParser(jsonString, index: &index) {
-            return value
-        } else if let value = try numberParser(jsonString, index: &index) {
-            return value
-        } else if let value = booleanParser(jsonString, index: &index) {
-            return value
-        } else if let value = try arrayParser(jsonString, index: &index) {
-            return value
-        } else if let value = try objectParser(jsonString, index: &index) {
-            return value
-        } else if let value = nullParser(jsonString, index: &index) {
-            return value
-        }
-        
-        return nil
-    }
-    
-    /**
-     Function to check end of array
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: boolean
-     */
-    private func endOfArrayParser(_ jsonString:String, index: inout String.Index) -> Bool? {
-        guard index != jsonString.endIndex, jsonString[index] == "]" else { return nil }
-        
-        index = jsonString.index(after: index)
-        
-        return true
-    }
-    
-    /**
-     Function to check for a whitespace character
-     
-     - parameter character: Character to test for being a space
-     - returns: boolean
-     */
-    private func isSpace(_ character: Character) -> Bool {
-        // "\r\n" is a single Character (grapheme cluster) in Swift
-        return [" ", "\t", "\n", "\r", "\r\n"].contains(character)
-    }
-    
-    /**
-     Space parser
-     
-     Uses `isSpace` function
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: spaces captured or nil if there was no spaces
-     */
-    @discardableResult
-    private func spaceParser(_ jsonString: String, index: inout String.Index) -> String? {
-        guard index != jsonString.endIndex, isSpace(jsonString[index]) else { return nil }
-        
-        let startingIndex = index
-        
-        while index != jsonString.endIndex {
-            guard isSpace(jsonString[index]) else { break }
-            
-            index = jsonString.index(after: index)
-        }
-        
-        return String(jsonString[startingIndex ..< index])
-    }
-    
-    /**
-     Function to check for a single digit
-     
-     - parameter character: Character to test if it is a digit
-     - returns: boolean for if the character is a digit
-     */
-    private func isDigit(_ character: Character) -> Bool {
-        return "0" ... "9" ~= character
-    }
-    
-    /**
-     Function to consume a number
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: spaces captured or nil if there was no spaces
-     */
-    private func consumeNumber(_ jsonString: String, index: inout String.Index) {
-        while isDigit(jsonString[index]) {
-            guard jsonString.index(after: index) != jsonString.endIndex else { break }
-            
-            index = jsonString.index(after: index)
-        }
-    }
-    
-    /**
-     Number parser
-     
-     This method check all json valid numbers including exponents
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Number value, usually either `Double` or `Int`
-     - throws: `SerializationError`
-     */
-    private func numberParser(_ jsonString: String, index: inout String.Index) throws -> (Value)? {
-        let startingIndex = index
-        var isInteger = true
-        
-        // When number is negative i.e. starts with "-"
-        if jsonString[startingIndex] == "-" {
-            guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
-            
-            index = jsonString.index(after: index)
-        }
-        
-        guard isDigit(jsonString[index]) else { return nil }
-        
-        consumeNumber(jsonString,index: &index)
-        
-        // For decimal points
-        if jsonString[index] == "." {
-            guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
-            
-            index = jsonString.index(after: index)
-            isInteger = false
-            
-            guard isDigit(jsonString[index]) else {
-                throw SerializationError.invalidNumberMissingFractionalElement
-            }
-            
-            consumeNumber(jsonString,index: &index)
-        }
-        
-        // For exponents
-        if String(jsonString[index]).lowercased() == "e" {
-            guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
-            
-            index = jsonString.index(after: index)
-            isInteger = false
-            
-            if jsonString[index] == "-" || jsonString[index] == "+" {
-                index = jsonString.index(after: index)
-            }
-            
-            guard isDigit(jsonString[index]) else {
-                throw SerializationError.invalidNumberMissingExponent
-            }
-            
-            consumeNumber(jsonString,index: &index)
-        }
-        
-        let literal = jsonString[startingIndex ..< index]
-        
-        // integer literals are parsed directly, a Double can not represent all Int values exactly
-        if isInteger, let int = Int(literal) {
-            return int
-        }
-        
-        guard let double = Double(literal) else { return nil }
-        
-        // integral values like 1e2 or 5.0 are returned as Int if they fit into Int, all other values (e.g. 1e30) as Double
-        // (integer literals which do not fit into Int are kept as Double: their rounded value may fit into Int)
-        if !isInteger, double.truncatingRemainder(dividingBy: 1.0) == 0.0, let int = Int(exactly: double) {
-            return int
-        }
-        
-        return double
-    }
-    
-    /**
-     String parser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: String value that was parsed
-     - throws: `SerializationError`
-     */
-    private func stringParser(_ jsonString: String, index: inout String.Index) throws -> String? {
-        guard index != jsonString.endIndex, jsonString[index] == "\"" else { return nil }
-        
-        index = jsonString.index(after: index)
-        let startingIndex = index
-        var parsedString = ""
-        
-        // escape sequences are decoded while scanning, so that every sequence is only decoded once
-        while index != jsonString.endIndex {
-            let character = jsonString[index]
-            index = jsonString.index(after: index)
-            
-            if character == "\"" {
-                return parsedString
-            }
-            guard character == "\\" else {
-                parsedString.append(character)
-                continue
-            }
-            guard index != jsonString.endIndex else { break }
-            
-            let escapedCharacter = jsonString[index]
-            index = jsonString.index(after: index)
-            
-            switch escapedCharacter {
-            case "\"": parsedString.append("\"")
-            case "\\": parsedString.append("\\")
-            case "/": parsedString.append("/")
-            case "b": parsedString.append("\u{08}")
-            case "f": parsedString.append("\u{0C}")
-            case "n": parsedString.append("\n")
-            case "r": parsedString.append("\r")
-            case "t": parsedString.append("\t")
-            case "u": parsedString.unicodeScalars.append(try unicodeEscapeParser(jsonString, index: &index))
-            default:
-                // unknown escape sequence: keep it as it is
-                parsedString.append("\\")
-                parsedString.append(escapedCharacter)
-            }
-        }
-        
-        index = startingIndex
-        throw SerializationError.unterminatedString
-    }
-    
-    /**
-     Parses the 4 hex digits of a \u escape sequence
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: value of the hex digits
-     - throws: `SerializationError`
-     */
-    private func hexParser(_ jsonString: String, index: inout String.Index) throws -> UInt32 {
-        var value: UInt32 = 0
-        for _ in 0 ..< 4 {
-            guard index != jsonString.endIndex else { throw SerializationError.unterminatedString }
-            guard jsonString[index].isASCII, let digit = jsonString[index].hexDigitValue else { throw SerializationError.invalidJSON }
-            value = value << 4 | UInt32(digit)
-            index = jsonString.index(after: index)
-        }
-        return value
-    }
-    
-    /**
-     Parses a \u escape sequence (the index is located after the "u")
-     
-     Characters outside the Basic Multilingual Plane are encoded as UTF-16 surrogate pair (two \u escape sequences).
-     Invalid surrogates are replaced by the Unicode replacement character.
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: the decoded unicode scalar
-     - throws: `SerializationError`
-     */
-    private func unicodeEscapeParser(_ jsonString: String, index: inout String.Index) throws -> Unicode.Scalar {
-        let replacementCharacter: Unicode.Scalar = "\u{FFFD}"
-        let code = try hexParser(jsonString, index: &index)
-        
-        if code >= 0xDC00 && code < 0xE000 {
-            // low surrogate without high surrogate
-            return replacementCharacter
-        }
-        guard code >= 0xD800 && code < 0xDC00 else {
-            return Unicode.Scalar(code) ?? replacementCharacter
-        }
-        
-        // high surrogate, must be followed by a low surrogate
-        guard jsonString[index...].hasPrefix("\\u") else { return replacementCharacter }
-        var lowIndex = jsonString.index(index, offsetBy: 2)
-        let low = try hexParser(jsonString, index: &lowIndex)
-        guard low >= 0xDC00 && low < 0xE000 else { return replacementCharacter }
-        
-        index = lowIndex
-        return Unicode.Scalar(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)) ?? replacementCharacter
-    }
-    
-    /**
-     Comma parser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Comma or nil if none was found
-     */
-    @discardableResult
-    private func commaParser(_ jsonString: String, index: inout String.Index) -> String? {
-        guard index != jsonString.endIndex, jsonString[index] == "," else { return nil }
-        
-        index = jsonString.index(after: index)
-        return ","
-    }
-    
-    /**
-     Boolean parser
-     
-     advances the index by 4 and checks for true or by 5 and checks for false
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Result of boolean parser or nil if wasn't found
-     */
-    private func booleanParser(_ jsonString: String, index: inout String.Index) -> Bool? {
-        let startingIndex = index
-        
-        if let advancedIndex = jsonString.index(index, offsetBy: 4, limitedBy: jsonString.endIndex) {
-            index = advancedIndex
-        } else {
-            return nil
-        }
-        
-        if jsonString[startingIndex ..< index] == "true" {
+            pos += literalBytes.count
             return true
         }
         
-        if index != jsonString.endIndex {
-            index = jsonString.index(after: index)
-            
-            if jsonString[startingIndex ..< index]  == "false" {
-                return false
+        /**
+         Parse an element of an array or the value of a key/value pair
+         
+         - returns: element, nil if there is no valid element at the current position
+         - throws: `SerializationError`
+         */
+        private mutating func parseElement() throws -> Value? {
+            guard pos < bytes.count else { throw SerializationError.unexpectedEndOfFile }
+            skipSpace()
+            guard let b = peek() else { return nil }
+            switch b {
+            case UInt8(ascii: "\""):
+                return try parseString()
+            case UInt8(ascii: "-"), UInt8(ascii: "0") ... UInt8(ascii: "9"):
+                return try parseNumber()
+            case UInt8(ascii: "t"):
+                return consume(literal: "true") ? true : nil
+            case UInt8(ascii: "f"):
+                return consume(literal: "false") ? false : nil
+            case UInt8(ascii: "["):
+                return try parseArray()
+            case UInt8(ascii: "{"):
+                return try parseObject()
+            case UInt8(ascii: "n"), UInt8(ascii: "N"):
+                // null is accepted case-insensitive
+                return consume(literal: "null", caseInsensitive: true) ? NULL() : nil
+            default:
+                return nil
             }
         }
         
-        index = startingIndex
-        
-        return nil
-    }
-    
-    /**
-     Null parser
-     
-     Advances the index by 4 and checks for null
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Result of boolean parser or nil if wasn't found
-     */
-    private func nullParser(_ jsonString: String, index: inout String.Index) -> NULL? {
-        let startingIndex = index
-        
-        if let advancedIndex = jsonString.index(index, offsetBy: 4, limitedBy: jsonString.endIndex) {
-            index = advancedIndex
-        } else {
-            return nil
+        /**
+         Parse an object; commas between the key/value pairs are optional and a trailing comma is allowed
+         
+         - returns: An array of `ObjectElemet`s, nil if there is no object at the current position or it is not terminated correctly
+         - throws: `SerializationError`
+         */
+        private mutating func parseObject() throws -> JSONObject? {
+            guard peek() == UInt8(ascii: "{") else { return nil }
+            pos += 1
+            var object = JSONObject()
+            while true {
+                skipSpace()
+                if peek() == UInt8(ascii: "\"") {
+                    let key = try parseString()
+                    skipSpace()
+                    guard peek() == UInt8(ascii: ":") else { return nil }
+                    pos += 1
+                    skipSpace()
+                    if let value = try parseElement() {
+                        object.append(ObjectElement(key: key, value: value))
+                        skipSpace()
+                        if peek() == UInt8(ascii: ",") { pos += 1 }
+                    }
+                    skipSpace()
+                    if peek() == UInt8(ascii: "}") {
+                        pos += 1
+                        return object
+                    }
+                } else if peek() == nil {
+                    throw SerializationError.unterminatedObject
+                } else if peek() == UInt8(ascii: "}") {
+                    pos += 1
+                    return object
+                } else {
+                    return nil
+                }
+            }
         }
         
-        if jsonString[startingIndex ..< index].lowercased() == "null" {
-            return NULL()
+        /**
+         Parse an array; a trailing comma is allowed
+         
+         - returns: an array of elements, nil if there is no array at the current position or it is not terminated correctly
+         - throws: `SerializationError`
+         */
+        private mutating func parseArray() throws -> JSONArray? {
+            guard peek() == UInt8(ascii: "[") else { return nil }
+            pos += 1
+            var array = JSONArray()
+            while true {
+                if let element = try parseElement() {
+                    array.append(ArrayElement(value: element))
+                    skipSpace()
+                    if peek() == UInt8(ascii: ",") {
+                        pos += 1
+                    } else if peek() == UInt8(ascii: "]") {
+                        pos += 1
+                        return array
+                    } else {
+                        return nil
+                    }
+                } else if peek() == nil {
+                    throw SerializationError.unterminatedArray
+                } else if peek() == UInt8(ascii: "]") {
+                    pos += 1
+                    return array
+                } else {
+                    throw SerializationError.invalidArrayElement
+                }
+            }
         }
         
-        index = startingIndex
+        /**
+         Parse the 4 hex digits of a \u escape sequence
+         
+         - returns: value of the hex digits
+         - throws: `SerializationError`
+         */
+        private mutating func parseHex(at position: Int) throws -> UInt32 {
+            guard position + 4 <= bytes.count else { throw SerializationError.unterminatedString }
+            var value: UInt32 = 0
+            for b in bytes[position ..< position + 4] {
+                value <<= 4
+                switch b {
+                case UInt8(ascii: "0") ... UInt8(ascii: "9"): value |= UInt32(b - UInt8(ascii: "0"))
+                case UInt8(ascii: "a") ... UInt8(ascii: "f"): value |= UInt32(b - UInt8(ascii: "a") + 10)
+                case UInt8(ascii: "A") ... UInt8(ascii: "F"): value |= UInt32(b - UInt8(ascii: "A") + 10)
+                default: throw SerializationError.invalidJSON
+                }
+            }
+            return value
+        }
         
-        return nil
+        /**
+         Parse a \u escape sequence (the position is located after the "u")
+         
+         Characters outside the Basic Multilingual Plane are encoded as UTF-16 surrogate pair (two \u escape sequences).
+         Invalid surrogates are replaced by the Unicode replacement character.
+         
+         - returns: the decoded unicode scalar
+         - throws: `SerializationError`
+         */
+        private mutating func parseUnicodeEscape() throws -> Unicode.Scalar {
+            let replacementCharacter: Unicode.Scalar = "\u{FFFD}"
+            let code = try parseHex(at: pos)
+            pos += 4
+            
+            if code >= 0xDC00 && code < 0xE000 {
+                // low surrogate without high surrogate
+                return replacementCharacter
+            }
+            guard code >= 0xD800 && code < 0xDC00 else {
+                return Unicode.Scalar(code) ?? replacementCharacter
+            }
+            
+            // high surrogate, must be followed by a low surrogate
+            guard pos + 2 <= bytes.count && bytes[pos] == UInt8(ascii: "\\") && bytes[pos + 1] == UInt8(ascii: "u") else {
+                return replacementCharacter
+            }
+            let low = try parseHex(at: pos + 2)
+            guard low >= 0xDC00 && low < 0xE000 else { return replacementCharacter }
+            
+            pos += 6
+            return Unicode.Scalar(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)) ?? replacementCharacter
+        }
+        
+        /**
+         Parse a string; escape sequences are decoded while scanning
+         
+         - returns: String value that was parsed
+         - throws: `SerializationError`
+         */
+        private mutating func parseString() throws -> String {
+            pos += 1 // "
+            var buffer = [UInt8]()
+            while true {
+                guard pos < bytes.count else { throw SerializationError.unterminatedString }
+                let b = bytes[pos]
+                pos += 1
+                if b == UInt8(ascii: "\"") {
+                    break
+                }
+                guard b == UInt8(ascii: "\\") else {
+                    buffer.append(b)
+                    continue
+                }
+                guard pos < bytes.count else { throw SerializationError.unterminatedString }
+                let escaped = bytes[pos]
+                pos += 1
+                switch escaped {
+                case UInt8(ascii: "\""): buffer.append(0x22)
+                case UInt8(ascii: "\\"): buffer.append(0x5C)
+                case UInt8(ascii: "/"): buffer.append(0x2F)
+                case UInt8(ascii: "b"): buffer.append(0x08)
+                case UInt8(ascii: "f"): buffer.append(0x0C)
+                case UInt8(ascii: "n"): buffer.append(0x0A)
+                case UInt8(ascii: "r"): buffer.append(0x0D)
+                case UInt8(ascii: "t"): buffer.append(0x09)
+                case UInt8(ascii: "u"):
+                    buffer.append(contentsOf: Array(String(Character(try parseUnicodeEscape())).utf8))
+                default:
+                    // unknown escape sequence: keep it as it is
+                    buffer.append(UInt8(ascii: "\\"))
+                    buffer.append(escaped)
+                }
+            }
+            return String(decoding: buffer, as: UTF8.self)
+        }
+        
+        private mutating func consumeDigits() -> Bool {
+            let start = pos
+            while isDigit(peek()) { pos += 1 }
+            return pos > start
+        }
+        
+        /**
+         Parse a number
+         
+         Integer literals are parsed exactly as Int. Integral values in decimal or exponent notation (5.0, 1e2)
+         are returned as Int if they fit into Int, all other numbers as Double.
+         
+         - returns: Number value, either `Int` or `Double`; nil if the document ends within the number
+         - throws: `SerializationError`
+         */
+        private mutating func parseNumber() throws -> Value? {
+            let start = pos
+            var isInteger = true
+            if peek() == UInt8(ascii: "-") { pos += 1 }
+            guard consumeDigits() else { pos = start; return nil }
+            if peek() == UInt8(ascii: ".") {
+                pos += 1
+                isInteger = false
+                guard peek() != nil else { pos = start; return nil }
+                guard consumeDigits() else { throw SerializationError.invalidNumberMissingFractionalElement }
+            }
+            if peek() == UInt8(ascii: "e") || peek() == UInt8(ascii: "E") {
+                pos += 1
+                isInteger = false
+                if peek() == UInt8(ascii: "-") || peek() == UInt8(ascii: "+") { pos += 1 }
+                guard peek() != nil else { pos = start; return nil }
+                guard consumeDigits() else { throw SerializationError.invalidNumberMissingExponent }
+            }
+            // a number can not be the last part of a valid document
+            guard peek() != nil else { pos = start; return nil }
+            
+            let literal = String(decoding: bytes[start ..< pos], as: UTF8.self)
+            if isInteger, let int = Int(literal) {
+                return int
+            }
+            guard let double = Double(literal) else { pos = start; return nil }
+            // integer literals which do not fit into Int are kept as Double: their rounded value may fit into Int
+            if !isInteger, double.truncatingRemainder(dividingBy: 1.0) == 0.0, let int = Int(exactly: double) {
+                return int
+            }
+            return double
+        }
     }
 }

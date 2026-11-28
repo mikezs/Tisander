@@ -137,4 +137,14 @@ class ArrayTests: TisanderTest {
             XCTAssertEqual(e as? SerializationError, SerializationError.invalidArrayElement)
         }
     }
+    
+    func testInvalidElementsAreNotSkipped() {
+        // a failed attempt to parse a value must not consume characters
+        // (these were parsed as [false], [] and [null] before)
+        for input in ["[-false]", "[-]", "[{null]"] {
+            XCTAssertThrowsError(try JSON.parse(string: input), input) { error in
+                XCTAssertEqual(error as? SerializationError, SerializationError.invalidArrayElement, input)
+            }
+        }
+    }
 }

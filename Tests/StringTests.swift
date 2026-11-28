@@ -116,6 +116,24 @@ class StringTests: TisanderTest {
         }
     }
     
+    func testCombiningCharacterAfterQuote() {
+        // a quote followed by a combining mark is a single Character in Swift
+        let input = "[\"\u{0301}a\", \"e\u{0301}\"]"
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json[0] as? String, "\u{0301}a")
+        XCTAssertEqual(json[1] as? String, "e\u{0301}")
+    }
+    
+    func testByteOrderMark() {
+        let input = "\u{FEFF}[\"a\"]"
+        var json: Value
+        do { json = try JSON.parse(data: input.data(using: .utf8)!) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertEqual(json[0] as? String, "a")
+    }
+    
     func testUnterminatedStringError() {
         // invalid JSON ["a\b\"] should throw SerializationError.unterminatedString
         let input = """
