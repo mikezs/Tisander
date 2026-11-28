@@ -331,6 +331,28 @@ open class JSON {
     }
     
     /**
+     Convert JSON compatible Foundation objects (e.g. dictionary and array literals) into a JSON structure.
+     The key order of dictionaries is not defined, use `JSON.object(_:)` to create an object with a defined key order.
+     
+     - parameter object: object which can be serialized by `JSONSerialization`
+     - returns: An array of `ArrayElement`s or `ObjectElemet`s
+     - throws: errors of `JSONSerialization` or `SerializationError`
+     */
+    public static func parse(object: Any) throws -> Value {
+        return try parse(data: JSONSerialization.data(withJSONObject: object, options: []))
+    }
+    
+    /**
+     Create an object with the given key/value pairs in this order
+     
+     - parameter pairs: keys and values, e.g. `["id": 1, "title": "a"]`
+     - returns: the object
+     */
+    public static func object(_ pairs: KeyValuePairs<String, Value>) -> JSONObject {
+        return pairs.map { ObjectElement(key: $0.key, value: $0.value) }
+    }
+    
+    /**
      Function to parse object
      
      Starts by checking for a {

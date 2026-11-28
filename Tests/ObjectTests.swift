@@ -157,4 +157,20 @@ class ObjectTests: TisanderTest {
         XCTAssertEqual(object.toJSONString(), "{\"entries\":[{\"id\":1,\"title\":\"b\"},{\"id\":2}]}")
         XCTAssertEqual(json.toJSONString(), input) // the parsed value is not modified
     }
+    
+    func testCreateObject() {
+        let object = JSON.object(["z": 1, "a": "text", "m": JSON.NULL(), "nested": JSON.object(["b": true])])
+        
+        XCTAssertEqual(object.keys ?? [], ["z", "a", "m", "nested"])
+        XCTAssertEqual(object.toJSONString(), "{\"z\":1,\"a\":\"text\",\"m\":null,\"nested\":{\"b\":true}}")
+    }
+    
+    func testParseFoundationObject() {
+        var json: Value
+        do { json = try JSON.parse(object: ["id": 5, "filter": ["type": "a"], "list": [1, 2]]) } catch let e { XCTFail(e.localizedDescription); return }
+        
+        XCTAssertEqual(json["id"] as? Int, 5)
+        XCTAssertEqual(json["filter"]?["type"] as? String, "a")
+        XCTAssertEqual(json["list"]?[1] as? Int, 2)
+    }
 }
