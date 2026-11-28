@@ -49,6 +49,11 @@ public protocol Value: JSONStringRepresentable {
     subscript(index: Int) -> Value? { get }
 }
 
+/// A JSON object: key/value pairs in the order of the document
+public typealias JSONObject = [JSON.ObjectElement]
+/// A JSON array
+public typealias JSONArray = [JSON.ArrayElement]
+
 /// Protocol to provide a string representation of the JSON structure
 public protocol JSONStringRepresentable {
     /**
@@ -117,6 +122,46 @@ public extension Value {
     }
 }
 
+public extension Array where Element == JSON.ObjectElement {
+    /**
+     Check if the object contains a key
+     - parameter key: key to look for
+     - returns: true if the key exists
+     */
+    func has(_ key: String) -> Bool {
+        return contains(where: { $0.key == key })
+    }
+    /**
+     Set the value for a key. An existing key keeps its position, a new key is appended.
+     - parameter key: key to set
+     - parameter value: new value
+     */
+    mutating func set(_ key: String, _ value: Value) {
+        if let index = firstIndex(where: { $0.key == key }) {
+            self[index] = JSON.ObjectElement(key: key, value: value)
+        } else {
+            append(JSON.ObjectElement(key: key, value: value))
+        }
+    }
+    /**
+     Remove a key from the object
+     - parameter key: key to remove
+     */
+    mutating func removeValue(forKey key: String) {
+        removeAll(where: { $0.key == key })
+    }
+}
+
+public extension Array where Element == JSON.ArrayElement {
+    /**
+     Append a value to the array
+     - parameter value: value to append
+     */
+    mutating func append(value: Value) {
+        append(JSON.ArrayElement(value: value))
+    }
+}
+
 extension Bool: Value {
     /**
      Return the string representation of this boolean
@@ -171,14 +216,14 @@ extension JSON.ArrayElement: JSONElement {
      Return the string representation of this array element
      - returns: string representation of this array element
      */
-    func stringRepresentation() -> String { return "\(self.value.stringRepresentation())" }
+    public func stringRepresentation() -> String { return "\(self.value.stringRepresentation())" }
 }
 extension JSON.ObjectElement: JSONElement {
     /**
      Return the string representation of this object
      - returns: string representation of this object with a "key":value
      */
-    func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.stringRepresentation())" }
+    public func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.stringRepresentation())" }
 }
 extension JSON.NULL: Value {
     /**
@@ -209,20 +254,31 @@ extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement
  */
 open class JSON {
     /// Representation for null value
-    class NULL {}
+    public class NULL {
+        public init() {}
+    }
     
     /// Array element representation
-    struct ArrayElement {
+    public struct ArrayElement {
         /// Array element value
-        let value: Value
+        public var value: Value
+        
+        public init(value: Value) {
+            self.value = value
+        }
     }
     
     /// Object element representation
-    struct ObjectElement {
+    public struct ObjectElement {
         /// Object element key
-        let key: String
+        public var key: String
         /// Object element value
-        let value: Value
+        public var value: Value
+        
+        public init(key: String, value: Value) {
+            self.key = key
+            self.value = value
+        }
     }
     
     public static func parse(data: Data) throws -> Value {

@@ -118,4 +118,43 @@ class ObjectTests: TisanderTest {
         XCTAssertEqual(json["a"] as? String, "b")
         XCTAssertEqual(json["c"]?[1] as? Int, 2)
     }
+    
+    func testModifyObject() {
+        let input = """
+{"a":1,"b":2,"c":3}
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        guard var object = json as? JSONObject else { XCTFail(); return }
+        XCTAssertTrue(object.has("b"))
+        XCTAssertFalse(object.has("d"))
+        
+        object.set("a", "x") // existing key keeps its position
+        object.set("d", JSON.NULL()) // new key is appended
+        object.removeValue(forKey: "b")
+        
+        XCTAssertEqual(object.keys ?? [], ["a", "c", "d"])
+        XCTAssertEqual(object["a"] as? String, "x")
+        XCTAssertEqual(object.toJSONString(), "{\"a\":\"x\",\"c\":3,\"d\":null}")
+    }
+    
+    func testModifyNested() {
+        let input = """
+{"entries":[{"id":1,"title":"a"}]}
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        guard var object = json as? JSONObject, var entries = object["entries"] as? JSONArray, var entry = entries[0].value as? JSONObject else { XCTFail(); return }
+        
+        // values are copied: modified values have to be written back
+        entry.set("title", "b")
+        entries[0].value = entry
+        entries.append(value: [JSON.ObjectElement(key: "id", value: 2)])
+        object.set("entries", entries)
+        
+        XCTAssertEqual(object.toJSONString(), "{\"entries\":[{\"id\":1,\"title\":\"b\"},{\"id\":2}]}")
+        XCTAssertEqual(json.toJSONString(), input) // the parsed value is not modified
+    }
 }
