@@ -2,7 +2,6 @@
 
 [![Swift CI](https://github.com/mikezs/Tisander/actions/workflows/swift.yml/badge.svg?branch=master)](https://github.com/mikezs/Tisander/actions/workflows/swift.yml)
 [![Documentation](https://mikezs.github.io/Tisander/badge.svg)](https://mikezs.github.io/Tisander)
-[![CocoaPods](https://img.shields.io/cocoapods/dt/Tisander.svg)](https://cocoapods.org/pods/Tisander)
 [![SwiftPM](https://img.shields.io/badge/SwiftPM-5.7%2B-orange.svg)](https://swift.org)
 [![MIT](https://img.shields.io/badge/License-MIT-red.svg)](https://opensource.org/licenses/MIT)
 
@@ -31,9 +30,11 @@ For a Swift package, add the dependency to `Package.swift` and include its produ
 
 Use `import Tisander` in your Swift files.
 
-### CocoaPods
+### CocoaPods (deprecated)
 
-Add this to your Podfile
+CocoaPods distribution for Tisander is deprecated as of 1.1.0. Use Swift Package Manager for new versions. Existing CocoaPods users can continue installing previously published versions as Trunk moves to read-only. [CocoaPods Trunk read-only announcement](https://blog.cocoapods.org/CocoaPods-Specs-Repo/)
+
+To install the legacy CocoaPods release, add this to your Podfile.
 
 ```
 pod 'Tisander', '~> 1.0'
