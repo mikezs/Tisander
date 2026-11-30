@@ -1,11 +1,9 @@
 # Tisander
 
-[![Build Status](https://travis-ci.org/mikezs/Tisander.svg?branch=master)](https://travis-ci.org/mikezs/Tisander)
-[![Code Coverage](https://img.shields.io/codecov/c/github/mikezs/Tisander.svg)](https://codecov.io/gh/mikezs/Tisander)
+[![Swift CI](https://github.com/mikezs/Tisander/actions/workflows/swift.yml/badge.svg?branch=master)](https://github.com/mikezs/Tisander/actions/workflows/swift.yml)
 [![Documentation](https://mikezs.github.io/Tisander/badge.svg)](https://mikezs.github.io/Tisander)
 [![CocoaPods](https://img.shields.io/cocoapods/dt/Tisander.svg)](https://cocoapods.org/pods/Tisander)
-[![Swift](https://img.shields.io/badge/Swift-4.1-orange.svg)](https://swift.org)
-[![Xcode](https://img.shields.io/badge/Xcode-9.4-blue.svg)](https://developer.apple.com/xcode)
+[![SwiftPM](https://img.shields.io/badge/SwiftPM-5.7%2B-orange.svg)](https://swift.org)
 [![MIT](https://img.shields.io/badge/License-MIT-red.svg)](https://opensource.org/licenses/MIT)
 
 ## Ordered JSON parser in pure Swift
@@ -16,7 +14,24 @@ The parser is now pure Swift and returns an array of either `JSON.ArrayValues` o
 
 ## Installing
 
-### Cocoapods
+### Swift Package Manager
+
+SwiftPM support starts with Tisander 1.1.0 and requires Swift 5.7 or later.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/mikezs/Tisander.git`, and add the `Tisander` product to your target.
+
+For a Swift package, add the dependency to `Package.swift` and include its product in your target's dependencies.
+
+```swift
+.package(url: "https://github.com/mikezs/Tisander.git", from: "1.1.0")
+```
+
+```swift
+.product(name: "Tisander", package: "Tisander")
+```
+
+Use `import Tisander` in your Swift files.
+
+### CocoaPods
 
 Add this to your Podfile
 
