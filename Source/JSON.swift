@@ -30,8 +30,16 @@ public enum SerializationError: String, Error {
     case unexpectedEndOfFile
 }
 
-/// Element of JSON structure, can be an array element or a key/value
+/**
+ Element of JSON structure, can be an array element or a key/value.
+ Internal so that only `JSONObject` and `JSONArray` are arrays which are values: clients can't add element types without a JSON representation.
+ */
 internal protocol JSONElement: Value {}
+
+/// Serialization of the JSON structures (`JSONObject` and `JSONArray`)
+internal protocol JSONStructureRepresentable {
+    func structureRepresentation() -> String
+}
 
 /// Any value for JSON, can be Object, array, number, string, boolean or null
 public protocol Value {
@@ -49,8 +57,18 @@ public protocol Value {
     subscript(index: Int) -> Value? { get }
 }
 
-/// Protocol to provide a string representation of the JSON structure
-internal protocol JSONStringRepresentable {
+/// A JSON object: key/value pairs in the order of the document
+public typealias JSONObject = [JSON.ObjectElement]
+/// A JSON array
+public typealias JSONArray = [JSON.ArrayElement]
+
+/**
+ Protocol to provide a string representation of the JSON structure.
+
+ All values created by Tisander conform to it. Custom `Value` types can opt in to serialization
+ by adopting it, custom values which don't are written as `null`.
+ */
+public protocol JSONStringRepresentable {
     /**
      String representation of the JSON
      - returns: string with the json sub-value
@@ -59,18 +77,28 @@ internal protocol JSONStringRepresentable {
 }
 
 extension Value {
+    /// JSON representation of the value, or null if the value does not conform to `JSONStringRepresentable`
+    var jsonStringRepresentation: String {
+        if let structure = self as? JSONStructureRepresentable {
+            return structure.structureRepresentation()
+        }
+        return (self as? JSONStringRepresentable)?.stringRepresentation() ?? "null"
+    }
     /**
-     Convert a JSON object or array into a string
-     - returns: String representation of the entire object
+     Convert a JSON value (object, array, string, number, boolean or null) into a JSON string.
+     Custom values which don't conform to `JSONStringRepresentable` are written as `null`.
+     - returns: JSON representation of the value
      */
     public func toJSONString() -> String {
-        if type(of: self) is [JSON.ObjectElement].Type {
-            return (self as? [JSON.ObjectElement])?.stringRepresentation() ?? ""
-        } else if type(of: self) is [JSON.ArrayElement].Type {
-            return (self as? [JSON.ArrayElement])?.stringRepresentation() ?? ""
-        }
-        
-        return ""
+        return jsonStringRepresentation
+    }
+    /**
+     Convert a JSON value into UTF-8 encoded JSON data.
+     Custom values which don't conform to `JSONStringRepresentable` are written as `null`.
+     - returns: JSON representation of the value
+     */
+    public func toJSONData() -> Data {
+        return Data(jsonStringRepresentation.utf8)
     }
 }
 
@@ -114,6 +142,61 @@ public extension Value {
     public var values: [Value]? {
         return (self as? [JSON.ArrayElement])?.map { $0.value } ?? (self as? [JSON.ObjectElement])?.map { $0.value }
     }
+    
+    /// The value if it is an object. Unlike `as? JSONObject`, an empty array is not considered to be an object.
+    public var asObject: JSONObject? {
+        return type(of: self) == JSONObject.self ? (self as! JSONObject) : nil
+    }
+    
+    /// The value if it is an array. Unlike `as? JSONArray`, an empty object is not considered to be an array.
+    public var asArray: JSONArray? {
+        return type(of: self) == JSONArray.self ? (self as! JSONArray) : nil
+    }
+    
+    /// true if the value is null
+    public var isNull: Bool {
+        return self is JSON.NULL
+    }
+}
+
+public extension Array where Element == JSON.ObjectElement {
+    /**
+     Check if the object contains a key
+     - parameter key: key to look for
+     - returns: true if the key exists
+     */
+    func has(_ key: String) -> Bool {
+        return contains(where: { $0.key == key })
+    }
+    /**
+     Set the value for a key. An existing key keeps its position, a new key is appended.
+     - parameter key: key to set
+     - parameter value: new value
+     */
+    mutating func set(_ key: String, _ value: Value) {
+        if let index = firstIndex(where: { $0.key == key }) {
+            self[index] = JSON.ObjectElement(key: key, value: value)
+        } else {
+            append(JSON.ObjectElement(key: key, value: value))
+        }
+    }
+    /**
+     Remove a key from the object
+     - parameter key: key to remove
+     */
+    mutating func removeValue(forKey key: String) {
+        removeAll(where: { $0.key == key })
+    }
+}
+
+public extension Array where Element == JSON.ArrayElement {
+    /**
+     Append a value to the array
+     - parameter value: value to append
+     */
+    mutating func append(value: Value) {
+        append(JSON.ArrayElement(value: value))
+    }
 }
 
 extension Bool: Value, JSONStringRepresentable {
@@ -121,64 +204,91 @@ extension Bool: Value, JSONStringRepresentable {
      Return the string representation of this boolean
      - returns: either 'true' or 'false'
      */
-    func stringRepresentation() -> String { return self ? "true" : "false" }
+    public func stringRepresentation() -> String { return self ? "true" : "false" }
 }
 extension Int: Value, JSONStringRepresentable {
     /**
      Return the string representation of this integer
      - returns: integer as string
      */
-    func stringRepresentation() -> String { return String(self) }
+    public func stringRepresentation() -> String { return String(self) }
 }
 extension Double: Value, JSONStringRepresentable {
     /**
      Return the string representation of this double precision floating point number
-     - returns: double as string. Uses default system number formatter
+     - returns: double as string. Uses default system number formatter. JSON has no representation for infinity and NaN, so they are written as null
      */
-    func stringRepresentation() -> String { return String(self) }
+    public func stringRepresentation() -> String { return isFinite ? String(self) : "null" }
 }
 extension String: Value, JSONStringRepresentable {
     /**
-     Return the string
-     - returns: string in quotes
+     Return the string as JSON string literal
+     - returns: string in quotes, with quotes, backslashes and control characters escaped
      */
-    func stringRepresentation() -> String { return "\"\(self)\"" }
+    public func stringRepresentation() -> String {
+        var escaped = "\""
+        for scalar in unicodeScalars {
+            switch scalar {
+            case "\"": escaped.append("\\\"")
+            case "\\": escaped.append("\\\\")
+            case "\n": escaped.append("\\n")
+            case "\r": escaped.append("\\r")
+            case "\t": escaped.append("\\t")
+            case "\u{08}": escaped.append("\\b")
+            case "\u{0C}": escaped.append("\\f")
+            default:
+                if scalar.value < 0x20 {
+                    escaped.append(String(format: "\\u%04x", scalar.value))
+                } else {
+                    escaped.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        escaped.append("\"")
+        return escaped
+    }
 }
 extension JSON.ArrayElement: JSONElement, JSONStringRepresentable {
     /**
      Return the string representation of this array element
      - returns: string representation of this array element
      */
-    func stringRepresentation() -> String { return "\(self.value.stringRepresentation())" }
+    public func stringRepresentation() -> String { return self.value.jsonStringRepresentation }
 }
 extension JSON.ObjectElement: JSONElement, JSONStringRepresentable {
+    /// The "key":value member, only valid inside an object's braces
+    var memberRepresentation: String {
+        return "\(self.key.stringRepresentation()):\(self.value.jsonStringRepresentation)"
+    }
     /**
-     Return the string representation of this object
-     - returns: string representation of this object with a "key":value
+     Return the string representation of this key/value pair as a standalone value.
+     A bare "key":value member is not valid JSON in a value position, so the pair is written as an object with one member.
+     - returns: object with this key/value pair, e.g. {"key":value}
      */
-    func stringRepresentation() -> String { return "\"\(self.key)\":\(self.value.stringRepresentation())" }
+    public func stringRepresentation() -> String { return "{\(memberRepresentation)}" }
 }
 extension JSON.NULL: Value, JSONStringRepresentable {
     /**
      Return the string representation of this null
      - returns: "null"
      */
-    func stringRepresentation() -> String { return "null" }
+    public func stringRepresentation() -> String { return "null" }
 }
 
-extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement {
+extension Array: Value, JSONStructureRepresentable where Array.Element: JSONElement {
     /**
      Return the string representation of this JSON structure
      - returns: string representation of this JSON structure
      */
-    func stringRepresentation() -> String {
+    func structureRepresentation() -> String {
         if Array.Element.self == JSON.ObjectElement.self {
-            return "{\( (self as? [JSON.ObjectElement])?.map { $0.stringRepresentation() }.joined(separator: ",") ?? "" )}"
+            return "{\( (self as? [JSON.ObjectElement])?.map { $0.memberRepresentation }.joined(separator: ",") ?? "" )}"
         } else if Array.Element.self == JSON.ArrayElement.self {
             return "[\( (self as? [JSON.ArrayElement])?.map { $0.stringRepresentation() }.joined(separator: ",") ?? "" )]"
         }
-        
-        return ""
+
+        // unreachable: JSONElement is internal and only adopted by ObjectElement and ArrayElement
+        return "null"
     }
 }
 
@@ -187,20 +297,40 @@ extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement
  */
 open class JSON {
     /// Representation for null value
-    class NULL {}
+    public class NULL {
+        public init() {}
+    }
     
     /// Array element representation
-    struct ArrayElement {
+    public struct ArrayElement {
         /// Array element value
-        let value: Value & JSONStringRepresentable
+        public var value: Value
+        
+        public init(value: Value) {
+            self.value = value
+        }
     }
     
     /// Object element representation
-    struct ObjectElement {
+    public struct ObjectElement {
         /// Object element key
-        let key: String
+        public var key: String
         /// Object element value
-        let value: Value & JSONStringRepresentable
+        public var value: Value
+        
+        public init(key: String, value: Value) {
+            self.key = key
+            self.value = value
+        }
+    }
+    
+    public static func parse(data: Data) throws -> Value {
+        // documents which are not valid UTF-8 are rejected
+        guard String(data: data, encoding: .utf8) != nil else {
+            throw SerializationError.invalidJSON
+        }
+        var parser = Parser(bytes: [UInt8](data))
+        return try parser.parseDocument()
     }
     
     /**
@@ -211,477 +341,341 @@ open class JSON {
      - throws: `SerializationError`
      */
     public static func parse(string: String) throws -> Value {
-        
-        let json = JSON()
-        
-        var index = string.startIndex
-        
-        // Run space parser to remove beginning spaces
-        _ = json.spaceParser(string, index: &index)
-        
-        if let arrayElements = try json.arrayParser(string, index: &index) {
-            return arrayElements
-        } else if let objectElements = try json.objectParser(string, index: &index) {
-            return objectElements
-        }
-        
-        throw SerializationError.invalidJSON
+        var parser = Parser(bytes: Array(string.utf8))
+        return try parser.parseDocument()
     }
     
     /**
-     Function to parse object
+     Convert JSON compatible Foundation objects (e.g. dictionary and array literals) into a JSON structure.
+     The key order of dictionaries is not defined, use `JSON.object(_:)` to create an object with a defined key order.
      
-     Starts by checking for a {
-     Next checks for the key of the object
-     finally the value of the key
-     Uses - KeyParser,SpaceParser,valueParser and endofsetParser
-     Finally checks for the end of the main Object with a }
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: An array of `ObjectElemet`s
-     - throws: `SerializationError.unterminatedObject`
+     - parameter object: array or dictionary which can be serialized by `JSONSerialization`
+     - returns: An array of `ArrayElement`s or `ObjectElemet`s
+     - throws: `SerializationError.invalidJSON` if `JSONSerialization` can't serialize the object
+       (e.g. a top-level scalar, a non-string key, NaN or an unsupported type), errors of `JSONSerialization` or `SerializationError`
      */
-    private func objectParser(_ jsonString: String, index: inout String.Index) throws -> [ObjectElement]? {
-        guard index != jsonString.endIndex, jsonString[index] == "{" else { return nil }
+    public static func parse(object: Any) throws -> Value {
+        // JSONSerialization raises an Objective-C exception for unsupported input, which can't be caught in Swift
+        guard JSONSerialization.isValidJSONObject(object) else { throw SerializationError.invalidJSON }
+        return try parse(data: JSONSerialization.data(withJSONObject: object, options: []))
+    }
+    
+    /**
+     Create an object with the given key/value pairs in this order
+     
+     - parameter pairs: keys and values, e.g. `["id": 1, "title": "a"]`
+     - returns: the object
+     */
+    public static func object(_ pairs: KeyValuePairs<String, Value>) -> JSONObject {
+        return pairs.map { ObjectElement(key: $0.key, value: $0.value) }
+    }
+    
+    /**
+     Recursive descent parser working on the UTF-8 bytes of the document
+     
+     Working on bytes instead of Characters is faster and avoids that Swift's grapheme clustering
+     merges syntax characters with the following character (e.g. a quote followed by a combining mark).
+     */
+    private struct Parser {
+        let bytes: [UInt8]
+        var pos = 0
         
-        var parsedDict = [ObjectElement]()
-        index = jsonString.index(after: index)
+        init(bytes: [UInt8]) {
+            self.bytes = bytes
+        }
         
-        while true {
-            if let key = try keyParser(jsonString,index: &index) {
-                _ = spaceParser(jsonString, index: &index)
-                
-                guard let _ = colonParser(jsonString, index: &index) else { return nil }
-                
-                if let value = try valueParser(jsonString, index: &index) {
-                    parsedDict.append(ObjectElement(key: key, value: value))
-                }
-                
-                _ = spaceParser(jsonString, index: &index)
-                
-                if let _ = endOfSetParser(jsonString, index: &index) {
-                    return parsedDict
-                }
-            } else if index == jsonString.endIndex {
-                throw SerializationError.unterminatedObject
-            } else if jsonString[index] == "}" || isSpace(jsonString[index]) {
-                _ = spaceParser(jsonString, index: &index)
-                
-                guard let _ = endOfSetParser(jsonString, index: &index) else {
-                    throw SerializationError.unterminatedObject
-                }
-                
-                return parsedDict
-            } else {
-                break
+        /**
+         Parse the document; the root must be an object or array
+         
+         - returns: An array of `ArrayElement`s or `ObjectElemet`s
+         - throws: `SerializationError`
+         */
+        mutating func parseDocument() throws -> Value {
+            // skip UTF-8 byte order mark
+            if bytes.count >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF { pos = 3 }
+            skipSpace()
+            if let array = try parseArray() {
+                return array
+            } else if let object = try parseObject() {
+                return object
             }
+            throw SerializationError.invalidJSON
         }
         
-        return nil
-    }
-    
-    /**
-     Function to check key value in an object
-     
-     Uses SpaceParser and StringParser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Key string or nil
-     - throws: `SerializationError`
-     */
-    private func keyParser(_ jsonString: String, index: inout String.Index) throws -> String? {
-        _ = spaceParser(jsonString, index: &index)
+        private func isSpace(_ b: UInt8) -> Bool {
+            return b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D
+        }
+        private mutating func skipSpace() {
+            while pos < bytes.count && isSpace(bytes[pos]) { pos += 1 }
+        }
+        private func peek() -> UInt8? {
+            return pos < bytes.count ? bytes[pos] : nil
+        }
+        private func isDigit(_ b: UInt8?) -> Bool {
+            guard let b = b else { return false }
+            return b >= UInt8(ascii: "0") && b <= UInt8(ascii: "9")
+        }
         
-        return try stringParser(jsonString, index: &index) ?? nil
-    }
-    
-    /**
-     Function to check for a colon
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Colon or null
-     */
-    @discardableResult
-    private func colonParser(_ jsonString: String, index: inout String.Index) -> String? {
-        guard index != jsonString.endIndex, jsonString[index] == ":" else { return nil }
-        
-        index = jsonString.index(after: index)
-        
-        return ":"
-    }
-    
-    /**
-     Function to check value in an object
-     
-     SpaceParser to remove spaces
-     pass it to the elemParser
-     stores the returned element in a variable called value
-     after which the string is then passed to the space and comma parser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: a JSON value
-     - throws: `SerializationError`
-     */
-    private func valueParser(_ jsonString:String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
-        _ = spaceParser(jsonString, index: &index)
-        
-        guard let value = try elemParser(jsonString, index: &index) else { return nil }
-        
-        _ = spaceParser(jsonString, index: &index)
-        _ = commaParser(jsonString, index: &index)
-        
-        return value
-    }
-    
-    /**
-     Function to check end of object
-     
-     Checks for a }
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: a closing curley brace
-     */
-    @discardableResult
-    private func endOfSetParser(_ jsonString:String, index: inout String.Index) -> Bool? {
-        guard jsonString[index] == "}" else { return nil }
-        
-        index = jsonString.index(after: index)
-        
-        return true
-    }
-    
-    /**
-     Function to parser an array
-     
-     Starts by checking for a [
-     After which it is passed to an elemParser store the returned value in another array called parsed array
-     Uses elemParser,SpaceParser,commaParser,endOfArrayParser
-     Finally checks for a ] to mark the end of the array
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: an array of elements
-     - throws: `SerializationError`
-     */
-    private func arrayParser(_ jsonString: String, index: inout String.Index) throws -> [ArrayElement]? {
-        guard jsonString[index] == "[" else { return nil }
-        
-        var parsedArray = [ArrayElement]()
-        index = jsonString.index(after: index)
-        
-        while true {
-            if let returnedElem = try elemParser(jsonString, index: &index) {
-                parsedArray.append(ArrayElement(value: returnedElem))
-                _ = spaceParser(jsonString, index: &index)
-                
-                if let _ = commaParser(jsonString, index: &index) {
-                    
-                } else if let _ = endOfArrayParser(jsonString, index: &index) {
-                    return parsedArray
-                } else {
-                    return nil
-                }
-            } else if index == jsonString.endIndex {
-                throw SerializationError.unterminatedArray
-            } else if jsonString[index] == "]" || isSpace(jsonString[index]) {
-                _ = spaceParser(jsonString, index: &index)
-                
-                guard let _ = endOfArrayParser(jsonString, index: &index) else {
-                    throw SerializationError.unterminatedArray
-                }
-                
-                return parsedArray
-            } else {
-                throw SerializationError.invalidArrayElement
+        /// consumes the literal if it is at the current position
+        private mutating func consume(literal: String, caseInsensitive: Bool = false) -> Bool {
+            let literalBytes = Array(literal.utf8)
+            guard pos + literalBytes.count <= bytes.count else { return false }
+            for (i, b) in literalBytes.enumerated() {
+                let actual = caseInsensitive ? bytes[pos + i] | 0x20 : bytes[pos + i]
+                if actual != b { return false }
             }
-        }
-    }
-    
-    /**
-     Parsing elements in Array or value in a key/value pair
-     
-     Uses StringParser,numberParser,arrayParser,objectParser and nullParser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: element
-     - throws: `SerializationError`
-     */
-    private func elemParser(_ jsonString:String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
-        guard index != jsonString.endIndex else { throw SerializationError.unexpectedEndOfFile }
-        _ = spaceParser(jsonString, index: &index)
-        
-        if let value = try stringParser(jsonString, index: &index) {
-            return value
-        } else if let value = try numberParser(jsonString, index: &index) {
-            return value
-        } else if let value = booleanParser(jsonString, index: &index) {
-            return value
-        } else if let value = try arrayParser(jsonString, index: &index) {
-            return value
-        } else if let value = try objectParser(jsonString, index: &index) {
-            return value
-        } else if let value = nullParser(jsonString, index: &index) {
-            return value
-        }
-        
-        return nil
-    }
-    
-    /**
-     Function to check end of array
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: boolean
-     */
-    private func endOfArrayParser(_ jsonString:String, index: inout String.Index) -> Bool? {
-        guard index != jsonString.endIndex, jsonString[index] == "]" else { return nil }
-        
-        index = jsonString.index(after: index)
-        
-        return true
-    }
-    
-    /**
-     Function to check for a whitespace character
-     
-     - parameter character: Character to test for being a space
-     - returns: boolean
-     */
-    private func isSpace(_ character: Character) -> Bool {
-        return [" ", "\t", "\n"].contains(character)
-    }
-    
-    /**
-     Space parser
-     
-     Uses `isSpace` function
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: spaces captured or nil if there was no spaces
-     */
-    @discardableResult
-    private func spaceParser(_ jsonString: String, index: inout String.Index) -> String? {
-        guard index != jsonString.endIndex, isSpace(jsonString[index]) else { return nil }
-        
-        let startingIndex = index
-        
-        while index != jsonString.endIndex {
-            guard isSpace(jsonString[index]) else { break }
-            
-            index = jsonString.index(after: index)
-        }
-        
-        return String(jsonString[startingIndex ..< index])
-    }
-    
-    /**
-     Function to check for a single digit
-     
-     - parameter character: Character to test if it is a digit
-     - returns: boolean for if the character is a digit
-     */
-    private func isDigit(_ character: Character) -> Bool {
-        return "0" ... "9" ~= character
-    }
-    
-    /**
-     Function to consume a number
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: spaces captured or nil if there was no spaces
-     */
-    private func consumeNumber(_ jsonString: String, index: inout String.Index) {
-        while isDigit(jsonString[index]) {
-            guard jsonString.index(after: index) != jsonString.endIndex else { break }
-            
-            index = jsonString.index(after: index)
-        }
-    }
-    
-    /**
-     Number parser
-     
-     This method check all json valid numbers including exponents
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Number value, usually either `Double` or `Int`
-     - throws: `SerializationError`
-     */
-    private func numberParser(_ jsonString: String, index: inout String.Index) throws -> (Value & JSONStringRepresentable)? {
-        let startingIndex = index
-        
-        // When number is negative i.e. starts with "-"
-        if jsonString[startingIndex] == "-" {
-            guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
-            
-            index = jsonString.index(after: index)
-        }
-        
-        guard isDigit(jsonString[index]) else { return nil }
-        
-        consumeNumber(jsonString,index: &index)
-        
-        // For decimal points
-        if jsonString[index] == "." {
-            guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
-            
-            index = jsonString.index(after: index)
-            
-            guard isDigit(jsonString[index]) else {
-                throw SerializationError.invalidNumberMissingFractionalElement
-            }
-            
-            consumeNumber(jsonString,index: &index)
-        }
-        
-        // For exponents
-        if String(jsonString[index]).lowercased() == "e" {
-            guard jsonString.index(after: index) != jsonString.endIndex else { return nil }
-            
-            index = jsonString.index(after: index)
-            
-            if jsonString[index] == "-" || jsonString[index] == "+" {
-                index = jsonString.index(after: index)
-            }
-            
-            guard isDigit(jsonString[index]) else {
-                throw SerializationError.invalidNumberMissingExponent
-            }
-            
-            consumeNumber(jsonString,index: &index)
-        }
-        
-        guard let double = Double(jsonString[startingIndex ..< index]) else { return nil }
-        
-        return (double.truncatingRemainder(dividingBy: 1.0) == 0.0 && double <= Double(Int.max)) ? Int(double) : double
-    }
-    
-    /**
-     String parser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: String value that was parsed
-     - throws: `SerializationError`
-     */
-    private func stringParser(_ jsonString: String, index: inout String.Index) throws -> String? {
-        guard index != jsonString.endIndex, jsonString[index] == "\"" else { return nil }
-        
-        index = jsonString.index(after: index)
-        let startingIndex = index
-        
-        while index != jsonString.endIndex {
-            if jsonString[index] == "\\" {
-                index = jsonString.index(after: index)
-                
-                if jsonString[index] == "\"" {
-                    index = jsonString.index(after: index)
-                } else {
-                    continue
-                }
-            } else if jsonString[index] == "\"" {
-                break
-            } else {
-                index = jsonString.index(after: index)
-            }
-        }
-        
-        let parsedString = String(jsonString[startingIndex ..< index])
-        
-        guard index != jsonString.endIndex else {
-            index = startingIndex
-            throw SerializationError.unterminatedString
-        }
-        
-        index = jsonString.index(after: index)
-        
-        return parsedString
-    }
-    
-    /**
-     Comma parser
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Comma or nil if none was found
-     */
-    @discardableResult
-    private func commaParser(_ jsonString: String, index: inout String.Index) -> String? {
-        guard index != jsonString.endIndex, jsonString[index] == "," else { return nil }
-        
-        index = jsonString.index(after: index)
-        return ","
-    }
-    
-    /**
-     Boolean parser
-     
-     advances the index by 4 and checks for true or by 5 and checks for false
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Result of boolean parser or nil if wasn't found
-     */
-    private func booleanParser(_ jsonString: String, index: inout String.Index) -> Bool? {
-        let startingIndex = index
-        
-        if let advancedIndex = jsonString.index(index, offsetBy: 4, limitedBy: jsonString.endIndex) {
-            index = advancedIndex
-        } else {
-            return nil
-        }
-        
-        if jsonString[startingIndex ..< index] == "true" {
+            pos += literalBytes.count
             return true
         }
         
-        if index != jsonString.endIndex {
-            index = jsonString.index(after: index)
-            
-            if jsonString[startingIndex ..< index]  == "false" {
-                return false
+        /**
+         Parse an element of an array or the value of a key/value pair
+         
+         - returns: element, nil if there is no valid element at the current position
+         - throws: `SerializationError`
+         */
+        private mutating func parseElement() throws -> Value? {
+            guard pos < bytes.count else { throw SerializationError.unexpectedEndOfFile }
+            skipSpace()
+            guard let b = peek() else { return nil }
+            switch b {
+            case UInt8(ascii: "\""):
+                return try parseString()
+            case UInt8(ascii: "-"), UInt8(ascii: "0") ... UInt8(ascii: "9"):
+                return try parseNumber()
+            case UInt8(ascii: "t"):
+                return consume(literal: "true") ? true : nil
+            case UInt8(ascii: "f"):
+                return consume(literal: "false") ? false : nil
+            case UInt8(ascii: "["):
+                return try parseArray()
+            case UInt8(ascii: "{"):
+                return try parseObject()
+            case UInt8(ascii: "n"), UInt8(ascii: "N"):
+                // null is accepted case-insensitive
+                return consume(literal: "null", caseInsensitive: true) ? NULL() : nil
+            default:
+                return nil
             }
         }
         
-        index = startingIndex
-        
-        return nil
-    }
-    
-    /**
-     Null parser
-     
-     Advances the index by 4 and checks for null
-     
-     - parameter jsonString: String representation of JSON
-     - parameter index: Current index in json document
-     - returns: Result of boolean parser or nil if wasn't found
-     */
-    private func nullParser(_ jsonString: String, index: inout String.Index) -> NULL? {
-        let startingIndex = index
-        
-        if let advancedIndex = jsonString.index(index, offsetBy: 4, limitedBy: jsonString.endIndex) {
-            index = advancedIndex
-        } else {
-            return nil
+        /**
+         Parse an object; commas between the key/value pairs are optional and a trailing comma is allowed
+         
+         - returns: An array of `ObjectElemet`s, nil if there is no object at the current position or it is not terminated correctly
+         - throws: `SerializationError`
+         */
+        private mutating func parseObject() throws -> JSONObject? {
+            guard peek() == UInt8(ascii: "{") else { return nil }
+            pos += 1
+            var object = JSONObject()
+            while true {
+                skipSpace()
+                if peek() == UInt8(ascii: "\"") {
+                    let key = try parseString()
+                    skipSpace()
+                    guard peek() == UInt8(ascii: ":") else { return nil }
+                    pos += 1
+                    skipSpace()
+                    if let value = try parseElement() {
+                        object.append(ObjectElement(key: key, value: value))
+                        skipSpace()
+                        if peek() == UInt8(ascii: ",") { pos += 1 }
+                    }
+                    skipSpace()
+                    if peek() == UInt8(ascii: "}") {
+                        pos += 1
+                        return object
+                    }
+                } else if peek() == nil {
+                    throw SerializationError.unterminatedObject
+                } else if peek() == UInt8(ascii: "}") {
+                    pos += 1
+                    return object
+                } else {
+                    return nil
+                }
+            }
         }
         
-        if jsonString[startingIndex ..< index].lowercased() == "null" {
-            return NULL()
+        /**
+         Parse an array; a trailing comma is allowed
+         
+         - returns: an array of elements, nil if there is no array at the current position or it is not terminated correctly
+         - throws: `SerializationError`
+         */
+        private mutating func parseArray() throws -> JSONArray? {
+            guard peek() == UInt8(ascii: "[") else { return nil }
+            pos += 1
+            var array = JSONArray()
+            while true {
+                if let element = try parseElement() {
+                    array.append(ArrayElement(value: element))
+                    skipSpace()
+                    if peek() == UInt8(ascii: ",") {
+                        pos += 1
+                    } else if peek() == UInt8(ascii: "]") {
+                        pos += 1
+                        return array
+                    } else {
+                        return nil
+                    }
+                } else if peek() == nil {
+                    throw SerializationError.unterminatedArray
+                } else if peek() == UInt8(ascii: "]") {
+                    pos += 1
+                    return array
+                } else {
+                    throw SerializationError.invalidArrayElement
+                }
+            }
         }
         
-        index = startingIndex
+        /**
+         Parse the 4 hex digits of a \u escape sequence
+         
+         - returns: value of the hex digits
+         - throws: `SerializationError`
+         */
+        private mutating func parseHex(at position: Int) throws -> UInt32 {
+            guard position + 4 <= bytes.count else { throw SerializationError.unterminatedString }
+            var value: UInt32 = 0
+            for b in bytes[position ..< position + 4] {
+                value <<= 4
+                switch b {
+                case UInt8(ascii: "0") ... UInt8(ascii: "9"): value |= UInt32(b - UInt8(ascii: "0"))
+                case UInt8(ascii: "a") ... UInt8(ascii: "f"): value |= UInt32(b - UInt8(ascii: "a") + 10)
+                case UInt8(ascii: "A") ... UInt8(ascii: "F"): value |= UInt32(b - UInt8(ascii: "A") + 10)
+                default: throw SerializationError.invalidJSON
+                }
+            }
+            return value
+        }
         
-        return nil
+        /**
+         Parse a \u escape sequence (the position is located after the "u")
+         
+         Characters outside the Basic Multilingual Plane are encoded as UTF-16 surrogate pair (two \u escape sequences).
+         Invalid surrogates are replaced by the Unicode replacement character.
+         
+         - returns: the decoded unicode scalar
+         - throws: `SerializationError`
+         */
+        private mutating func parseUnicodeEscape() throws -> Unicode.Scalar {
+            let replacementCharacter: Unicode.Scalar = "\u{FFFD}"
+            let code = try parseHex(at: pos)
+            pos += 4
+            
+            if code >= 0xDC00 && code < 0xE000 {
+                // low surrogate without high surrogate
+                return replacementCharacter
+            }
+            guard code >= 0xD800 && code < 0xDC00 else {
+                return Unicode.Scalar(code) ?? replacementCharacter
+            }
+            
+            // high surrogate, must be followed by a low surrogate
+            guard pos + 2 <= bytes.count && bytes[pos] == UInt8(ascii: "\\") && bytes[pos + 1] == UInt8(ascii: "u") else {
+                return replacementCharacter
+            }
+            let low = try parseHex(at: pos + 2)
+            guard low >= 0xDC00 && low < 0xE000 else { return replacementCharacter }
+            
+            pos += 6
+            return Unicode.Scalar(0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)) ?? replacementCharacter
+        }
+        
+        /**
+         Parse a string; escape sequences are decoded while scanning
+         
+         - returns: String value that was parsed
+         - throws: `SerializationError`
+         */
+        private mutating func parseString() throws -> String {
+            pos += 1 // "
+            var buffer = [UInt8]()
+            while true {
+                guard pos < bytes.count else { throw SerializationError.unterminatedString }
+                let b = bytes[pos]
+                pos += 1
+                if b == UInt8(ascii: "\"") {
+                    break
+                }
+                guard b == UInt8(ascii: "\\") else {
+                    buffer.append(b)
+                    continue
+                }
+                guard pos < bytes.count else { throw SerializationError.unterminatedString }
+                let escaped = bytes[pos]
+                pos += 1
+                switch escaped {
+                case UInt8(ascii: "\""): buffer.append(0x22)
+                case UInt8(ascii: "\\"): buffer.append(0x5C)
+                case UInt8(ascii: "/"): buffer.append(0x2F)
+                case UInt8(ascii: "b"): buffer.append(0x08)
+                case UInt8(ascii: "f"): buffer.append(0x0C)
+                case UInt8(ascii: "n"): buffer.append(0x0A)
+                case UInt8(ascii: "r"): buffer.append(0x0D)
+                case UInt8(ascii: "t"): buffer.append(0x09)
+                case UInt8(ascii: "u"):
+                    buffer.append(contentsOf: Array(String(Character(try parseUnicodeEscape())).utf8))
+                default:
+                    // unknown escape sequence: keep it as it is
+                    buffer.append(UInt8(ascii: "\\"))
+                    buffer.append(escaped)
+                }
+            }
+            return String(decoding: buffer, as: UTF8.self)
+        }
+        
+        private mutating func consumeDigits() -> Bool {
+            let start = pos
+            while isDigit(peek()) { pos += 1 }
+            return pos > start
+        }
+        
+        /**
+         Parse a number
+         
+         Integer literals are parsed exactly as Int. Integral values in decimal or exponent notation (5.0, 1e2)
+         are returned as Int if they fit into Int, all other numbers as Double.
+         
+         - returns: Number value, either `Int` or `Double`; nil if the document ends within the number
+         - throws: `SerializationError.invalidJSON` if the number is beyond the finite `Double` range
+         */
+        private mutating func parseNumber() throws -> Value? {
+            let start = pos
+            var isInteger = true
+            if peek() == UInt8(ascii: "-") { pos += 1 }
+            guard consumeDigits() else { pos = start; return nil }
+            if peek() == UInt8(ascii: ".") {
+                pos += 1
+                isInteger = false
+                guard peek() != nil else { pos = start; return nil }
+                guard consumeDigits() else { throw SerializationError.invalidNumberMissingFractionalElement }
+            }
+            if peek() == UInt8(ascii: "e") || peek() == UInt8(ascii: "E") {
+                pos += 1
+                isInteger = false
+                if peek() == UInt8(ascii: "-") || peek() == UInt8(ascii: "+") { pos += 1 }
+                guard peek() != nil else { pos = start; return nil }
+                guard consumeDigits() else { throw SerializationError.invalidNumberMissingExponent }
+            }
+            // a number can not be the last part of a valid document
+            guard peek() != nil else { pos = start; return nil }
+            
+            let literal = String(decoding: bytes[start ..< pos], as: UTF8.self)
+            if isInteger, let int = Int(literal) {
+                return int
+            }
+            guard let double = Double(literal) else { pos = start; return nil }
+            // Double(_:) returns +-infinity for literals beyond the Double range, which JSON can't represent
+            guard double.isFinite else { throw SerializationError.invalidJSON }
+            // integer literals which do not fit into Int are kept as Double: their rounded value may fit into Int
+            if !isInteger, double.truncatingRemainder(dividingBy: 1.0) == 0.0, let int = Int(exactly: double) {
+                return int
+            }
+            return double
+        }
     }
 }
