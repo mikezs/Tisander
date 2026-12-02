@@ -641,7 +641,7 @@ open class JSON {
          are returned as Int if they fit into Int, all other numbers as Double.
          
          - returns: Number value, either `Int` or `Double`; nil if the document ends within the number
-         - throws: `SerializationError`
+         - throws: `SerializationError.invalidJSON` if the number is beyond the finite `Double` range
          */
         private mutating func parseNumber() throws -> Value? {
             let start = pos
@@ -669,6 +669,8 @@ open class JSON {
                 return int
             }
             guard let double = Double(literal) else { pos = start; return nil }
+            // Double(_:) returns +-infinity for literals beyond the Double range, which JSON can't represent
+            guard double.isFinite else { throw SerializationError.invalidJSON }
             // integer literals which do not fit into Int are kept as Double: their rounded value may fit into Int
             if !isInteger, double.truncatingRemainder(dividingBy: 1.0) == 0.0, let int = Int(exactly: double) {
                 return int

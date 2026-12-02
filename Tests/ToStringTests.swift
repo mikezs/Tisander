@@ -162,7 +162,13 @@ class ToStringTests: TisanderTest {
     }
     
     func testInfiniteDouble() {
-        self.input("[1e400,-1e400]", equals: "[null,null]")
+        // literals beyond the Double range are rejected by the parser (NumberTests.testNumbersBeyondDoubleRange),
+        // but non-finite values created in code have no JSON representation and are written as null
+        var array = JSONArray()
+        array.append(value: Double.infinity)
+        array.append(value: -Double.infinity)
+        array.append(value: Double.nan)
+        XCTAssertEqual(array.toJSONString(), "[null,null,null]")
     }
     
     func testScalarValues() {
