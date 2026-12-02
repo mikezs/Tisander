@@ -22,15 +22,16 @@ struct AppTimestamp: Value, JSONStringRepresentable {
     }
 }
 
-/// A custom element type: arrays of it are values, but have no JSON representation.
-struct AppElement: JSONElement {}
+// `JSONElement` is deliberately not public: `struct AppElement: JSONElement {}` must not compile, so arrays of
+// unsupported element types can't be used as values. The arrays clients can build are JSONObject and JSONArray.
 
 final class SourceCompatibilityTests: XCTestCase {
-    func testArrayOfCustomElementsSerializesAsNull() {
-        let object = JSON.object(["list": [AppElement()]])
+    func testObjectsAndArraysAreValues() {
+        var array = JSONArray()
+        array.append(value: JSON.object(["id": 1]))
+        let object = JSON.object(["list": array, "empty": JSONObject(), "none": JSONArray()])
 
-        XCTAssertEqual([AppElement()].toJSONString(), "null")
-        XCTAssertEqual(object.toJSONString(), "{\"list\":null}")
+        XCTAssertEqual(object.toJSONString(), "{\"list\":[{\"id\":1}],\"empty\":{},\"none\":[]}")
     }
 
 

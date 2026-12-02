@@ -30,8 +30,16 @@ public enum SerializationError: String, Error {
     case unexpectedEndOfFile
 }
 
-/// Element of JSON structure, can be an array element or a key/value
-public protocol JSONElement: Value {}
+/**
+ Element of JSON structure, can be an array element or a key/value.
+ Internal so that only `JSONObject` and `JSONArray` are arrays which are values: clients can't add element types without a JSON representation.
+ */
+internal protocol JSONElement: Value {}
+
+/// Serialization of the JSON structures (`JSONObject` and `JSONArray`)
+internal protocol JSONStructureRepresentable {
+    func structureRepresentation() -> String
+}
 
 /// Any value for JSON, can be Object, array, number, string, boolean or null
 public protocol Value {
@@ -71,6 +79,9 @@ public protocol JSONStringRepresentable {
 extension Value {
     /// JSON representation of the value, or null if the value does not conform to `JSONStringRepresentable`
     var jsonStringRepresentation: String {
+        if let structure = self as? JSONStructureRepresentable {
+            return structure.structureRepresentation()
+        }
         return (self as? JSONStringRepresentable)?.stringRepresentation() ?? "null"
     }
     /**
@@ -264,19 +275,19 @@ extension JSON.NULL: Value, JSONStringRepresentable {
     public func stringRepresentation() -> String { return "null" }
 }
 
-extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement {
+extension Array: Value, JSONStructureRepresentable where Array.Element: JSONElement {
     /**
      Return the string representation of this JSON structure
      - returns: string representation of this JSON structure
      */
-    public func stringRepresentation() -> String {
+    func structureRepresentation() -> String {
         if Array.Element.self == JSON.ObjectElement.self {
             return "{\( (self as? [JSON.ObjectElement])?.map { $0.memberRepresentation }.joined(separator: ",") ?? "" )}"
         } else if Array.Element.self == JSON.ArrayElement.self {
             return "[\( (self as? [JSON.ArrayElement])?.map { $0.stringRepresentation() }.joined(separator: ",") ?? "" )]"
         }
 
-        // arrays of other JSONElement types have no JSON representation
+        // unreachable: JSONElement is internal and only adopted by ObjectElement and ArrayElement
         return "null"
     }
 }
