@@ -245,11 +245,16 @@ extension JSON.ArrayElement: JSONElement, JSONStringRepresentable {
     public func stringRepresentation() -> String { return self.value.jsonStringRepresentation }
 }
 extension JSON.ObjectElement: JSONElement, JSONStringRepresentable {
+    /// The "key":value member, only valid inside an object's braces
+    var memberRepresentation: String {
+        return "\(self.key.stringRepresentation()):\(self.value.jsonStringRepresentation)"
+    }
     /**
-     Return the string representation of this object
-     - returns: string representation of this object with a "key":value
+     Return the string representation of this key/value pair as a standalone value.
+     A bare "key":value member is not valid JSON in a value position, so the pair is written as an object with one member.
+     - returns: object with this key/value pair, e.g. {"key":value}
      */
-    public func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.jsonStringRepresentation)" }
+    public func stringRepresentation() -> String { return "{\(memberRepresentation)}" }
 }
 extension JSON.NULL: Value, JSONStringRepresentable {
     /**
@@ -266,12 +271,13 @@ extension Array: Value, JSONStringRepresentable where Array.Element: JSONElement
      */
     public func stringRepresentation() -> String {
         if Array.Element.self == JSON.ObjectElement.self {
-            return "{\( (self as? [JSON.ObjectElement])?.map { $0.stringRepresentation() }.joined(separator: ",") ?? "" )}"
+            return "{\( (self as? [JSON.ObjectElement])?.map { $0.memberRepresentation }.joined(separator: ",") ?? "" )}"
         } else if Array.Element.self == JSON.ArrayElement.self {
             return "[\( (self as? [JSON.ArrayElement])?.map { $0.stringRepresentation() }.joined(separator: ",") ?? "" )]"
         }
-        
-        return ""
+
+        // arrays of other JSONElement types have no JSON representation
+        return "null"
     }
 }
 

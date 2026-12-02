@@ -122,6 +122,23 @@ class ToStringTests: TisanderTest {
         self.input("{\"a\\\"b\":1}", equals: "{\"a\\\"b\":1}")
     }
     
+    func testElementsInValuePosition() {
+        // a key/value pair used as a value must not be written as a bare "key":value member
+        let member = JSON.ObjectElement(key: "x", value: 1)
+        let object = JSON.object(["a": member, "b": JSON.ArrayElement(value: 2), "c": 3])
+        var array = JSONArray()
+        array.append(value: member)
+
+        XCTAssertEqual(member.toJSONString(), "{\"x\":1}")
+        XCTAssertEqual(object.toJSONString(), "{\"a\":{\"x\":1},\"b\":2,\"c\":3}")
+        XCTAssertEqual(array.toJSONString(), "[{\"x\":1}]")
+
+        // the output must be valid JSON
+        for value in [member, object, array] as [Value] {
+            XCTAssertNoThrow(try JSON.parse(string: value.toJSONString()), value.toJSONString())
+        }
+    }
+
     func testRoundTrip() {
         // the output must be valid JSON which is parsed to the same values
         let input = """

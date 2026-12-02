@@ -22,7 +22,18 @@ struct AppTimestamp: Value, JSONStringRepresentable {
     }
 }
 
+/// A custom element type: arrays of it are values, but have no JSON representation.
+struct AppElement: JSONElement {}
+
 final class SourceCompatibilityTests: XCTestCase {
+    func testArrayOfCustomElementsSerializesAsNull() {
+        let object = JSON.object(["list": [AppElement()]])
+
+        XCTAssertEqual([AppElement()].toJSONString(), "null")
+        XCTAssertEqual(object.toJSONString(), "{\"list\":null}")
+    }
+
+
     func testPlainConformerGetsDefaultAccessors() {
         let value: Value = AppValue()
 
