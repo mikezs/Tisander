@@ -173,4 +173,20 @@ class ObjectTests: TisanderTest {
         XCTAssertEqual(json["filter"]?["type"] as? String, "a")
         XCTAssertEqual(json["list"]?[1] as? Int, 2)
     }
+
+    func testParseInvalidFoundationObject() {
+        // these would make JSONSerialization raise an exception instead of throwing an error
+        let inputs: [Any] = [
+            5, "text", true, NSNull(),       // top-level scalars
+            ["value": Double.nan],           // number without JSON representation
+            ["value": Double.infinity],
+            [1: "a"],                        // non-string key
+            ["date": Date()],                // unsupported type
+        ]
+        for input in inputs {
+            XCTAssertThrowsError(try JSON.parse(object: input), "\(input)") { error in
+                XCTAssertEqual(error as? SerializationError, SerializationError.invalidJSON)
+            }
+        }
+    }
 }

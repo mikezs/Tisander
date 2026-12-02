@@ -332,11 +332,14 @@ open class JSON {
      Convert JSON compatible Foundation objects (e.g. dictionary and array literals) into a JSON structure.
      The key order of dictionaries is not defined, use `JSON.object(_:)` to create an object with a defined key order.
      
-     - parameter object: object which can be serialized by `JSONSerialization`
+     - parameter object: array or dictionary which can be serialized by `JSONSerialization`
      - returns: An array of `ArrayElement`s or `ObjectElemet`s
-     - throws: errors of `JSONSerialization` or `SerializationError`
+     - throws: `SerializationError.invalidJSON` if `JSONSerialization` can't serialize the object
+       (e.g. a top-level scalar, a non-string key, NaN or an unsupported type), errors of `JSONSerialization` or `SerializationError`
      */
     public static func parse(object: Any) throws -> Value {
+        // JSONSerialization raises an Objective-C exception for unsupported input, which can't be caught in Swift
+        guard JSONSerialization.isValidJSONObject(object) else { throw SerializationError.invalidJSON }
         return try parse(data: JSONSerialization.data(withJSONObject: object, options: []))
     }
     
