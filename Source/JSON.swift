@@ -34,7 +34,7 @@ public enum SerializationError: String, Error {
 public protocol JSONElement: Value {}
 
 /// Any value for JSON, can be Object, array, number, string, boolean or null
-public protocol Value: JSONStringRepresentable {
+public protocol Value {
     /**
      Subscript for getting values from keys
      - parameter key: key for value
@@ -54,7 +54,12 @@ public typealias JSONObject = [JSON.ObjectElement]
 /// A JSON array
 public typealias JSONArray = [JSON.ArrayElement]
 
-/// Protocol to provide a string representation of the JSON structure
+/**
+ Protocol to provide a string representation of the JSON structure.
+
+ All values created by Tisander conform to it. Custom `Value` types can opt in to serialization
+ by adopting it, custom values which don't are written as `null`.
+ */
 public protocol JSONStringRepresentable {
     /**
      String representation of the JSON
@@ -64,19 +69,25 @@ public protocol JSONStringRepresentable {
 }
 
 extension Value {
+    /// JSON representation of the value, or null if the value does not conform to `JSONStringRepresentable`
+    var jsonStringRepresentation: String {
+        return (self as? JSONStringRepresentable)?.stringRepresentation() ?? "null"
+    }
     /**
-     Convert a JSON value (object, array, string, number, boolean or null) into a JSON string
+     Convert a JSON value (object, array, string, number, boolean or null) into a JSON string.
+     Custom values which don't conform to `JSONStringRepresentable` are written as `null`.
      - returns: JSON representation of the value
      */
     public func toJSONString() -> String {
-        return stringRepresentation()
+        return jsonStringRepresentation
     }
     /**
-     Convert a JSON value into UTF-8 encoded JSON data
+     Convert a JSON value into UTF-8 encoded JSON data.
+     Custom values which don't conform to `JSONStringRepresentable` are written as `null`.
      - returns: JSON representation of the value
      */
     public func toJSONData() -> Data {
-        return Data(stringRepresentation().utf8)
+        return Data(jsonStringRepresentation.utf8)
     }
 }
 
@@ -177,28 +188,28 @@ public extension Array where Element == JSON.ArrayElement {
     }
 }
 
-extension Bool: Value {
+extension Bool: Value, JSONStringRepresentable {
     /**
      Return the string representation of this boolean
      - returns: either 'true' or 'false'
      */
     public func stringRepresentation() -> String { return self ? "true" : "false" }
 }
-extension Int: Value {
+extension Int: Value, JSONStringRepresentable {
     /**
      Return the string representation of this integer
      - returns: integer as string
      */
     public func stringRepresentation() -> String { return String(self) }
 }
-extension Double: Value {
+extension Double: Value, JSONStringRepresentable {
     /**
      Return the string representation of this double precision floating point number
      - returns: double as string. Uses default system number formatter. JSON has no representation for infinity and NaN, so they are written as null
      */
     public func stringRepresentation() -> String { return isFinite ? String(self) : "null" }
 }
-extension String: Value {
+extension String: Value, JSONStringRepresentable {
     /**
      Return the string as JSON string literal
      - returns: string in quotes, with quotes, backslashes and control characters escaped
@@ -226,21 +237,21 @@ extension String: Value {
         return escaped
     }
 }
-extension JSON.ArrayElement: JSONElement {
+extension JSON.ArrayElement: JSONElement, JSONStringRepresentable {
     /**
      Return the string representation of this array element
      - returns: string representation of this array element
      */
-    public func stringRepresentation() -> String { return "\(self.value.stringRepresentation())" }
+    public func stringRepresentation() -> String { return self.value.jsonStringRepresentation }
 }
-extension JSON.ObjectElement: JSONElement {
+extension JSON.ObjectElement: JSONElement, JSONStringRepresentable {
     /**
      Return the string representation of this object
      - returns: string representation of this object with a "key":value
      */
-    public func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.stringRepresentation())" }
+    public func stringRepresentation() -> String { return "\(self.key.stringRepresentation()):\(self.value.jsonStringRepresentation)" }
 }
-extension JSON.NULL: Value {
+extension JSON.NULL: Value, JSONStringRepresentable {
     /**
      Return the string representation of this null
      - returns: "null"
