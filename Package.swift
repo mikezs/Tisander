@@ -8,6 +8,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "Tisander", path: "Source", exclude: ["Info.plist", "Tisander.h"]),
-        .testTarget(name: "TisanderTests", dependencies: ["Tisander"], path: "Tests", exclude: ["Info.plist"])
+        .testTarget(name: "TisanderTests", dependencies: ["Tisander"], path: "Tests", exclude: ["Info.plist"]),
+        .testTarget(name: "TisanderClientTests", dependencies: ["Tisander"], path: "ClientTests")
     ]
 )

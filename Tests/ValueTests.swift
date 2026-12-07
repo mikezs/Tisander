@@ -59,4 +59,28 @@ class ValueTests: TisanderTest {
         
         XCTAssertNil(json[3])
     }
+    
+    func testTypeAccessors() {
+        let input = """
+{"object":{"a":1},"emptyObject":{},"array":[1],"emptyArray":[],"null":null,"int":1}
+"""
+        var json: Value
+        do { json = try JSON.parse(string: input) } catch let e { XCTFail((e as? SerializationError)?.rawValue ?? "Unknown exception"); return }
+        
+        XCTAssertNotNil(json["object"]?.asObject)
+        XCTAssertNil(json["object"]?.asArray)
+        XCTAssertNotNil(json["array"]?.asArray)
+        XCTAssertNil(json["array"]?.asObject)
+        
+        // as? casts an empty array to any array type
+        XCTAssertNotNil(json["emptyArray"] as? JSONObject)
+        XCTAssertNotNil(json["emptyArray"]?.asArray)
+        XCTAssertNil(json["emptyArray"]?.asObject)
+        XCTAssertNotNil(json["emptyObject"]?.asObject)
+        XCTAssertNil(json["emptyObject"]?.asArray)
+        
+        XCTAssertEqual(json["null"]?.isNull, true)
+        XCTAssertEqual(json["int"]?.isNull, false)
+        XCTAssertNil(json["int"]?.asObject)
+    }
 }
