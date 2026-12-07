@@ -15,13 +15,13 @@ The parser is now pure Swift and returns an array of either `JSON.ArrayValues` o
 
 ### Swift Package Manager
 
-SwiftPM support starts with Tisander 1.1.0 and requires Swift 5.7 or later.
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/mikezs/Tisander.git`, and add the `Tisander` product to your target.
+Tisander 2.0.0 requires Swift 5.7 or later.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/mikezs/Tisander.git`, set the minimum version to `2.0.0`, and add the `Tisander` product to your target.
 
 For a Swift package, add the dependency to `Package.swift` and include its product in your target's dependencies.
 
 ```swift
-.package(url: "https://github.com/mikezs/Tisander.git", from: "1.1.0")
+.package(url: "https://github.com/mikezs/Tisander.git", from: "2.0.0")
 ```
 
 ```swift
@@ -29,6 +29,8 @@ For a Swift package, add the dependency to `Package.swift` and include its produ
 ```
 
 Use `import Tisander` in your Swift files.
+
+If you’re upgrading from Tisander 1.x, review the breaking changes before updating your dependency. [Tisander 2.0.0 release notes](https://github.com/mikezs/Tisander/releases/tag/2.0.0)
 
 ### CocoaPods (deprecated)
 
