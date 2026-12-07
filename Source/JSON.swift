@@ -9,7 +9,7 @@
 import Foundation
 
 /**
- Errors when parsing JSON string
+ Errors reported while parsing JSON.
  */
 public enum SerializationError: String, Error {
     /// Unterminated object. Opening curley brace without a close
@@ -18,7 +18,7 @@ public enum SerializationError: String, Error {
     case unterminatedArray
     /// Unterminated string. Opening double quote without matching ending one
     case unterminatedString
-    /// Invalid JSON
+    /// Invalid JSON, unsupported input, or a numeric literal outside the finite `Double` range.
     case invalidJSON
     /// Invalid array element. One of the elements in the array was not valid
     case invalidArrayElement
@@ -57,21 +57,18 @@ public protocol Value {
     subscript(index: Int) -> Value? { get }
 }
 
-/// A JSON object: key/value pairs in the order of the document
+/// An ordered collection of JSON object members.
 public typealias JSONObject = [JSON.ObjectElement]
 /// A JSON array
 public typealias JSONArray = [JSON.ArrayElement]
 
 /**
- Protocol to provide a string representation of the JSON structure.
-
- All values created by Tisander conform to it. Custom `Value` types can opt in to serialization
- by adopting it, custom values which don't are written as `null`.
+ Adopt this protocol on a custom `Value` to supply its JSON representation.
+ Tisander writes custom values without this conformance as `null`.
  */
 public protocol JSONStringRepresentable {
     /**
-     String representation of the JSON
-     - returns: string with the json sub-value
+     - returns: A complete JSON value as a string.
      */
     func stringRepresentation() -> String
 }
@@ -133,12 +130,12 @@ public extension Value {
         }
     }
     
-    /// Get all keys in the key/value set, returns nil if the array is not keys/values.
+    /// The object's keys in order. Use `asObject` to distinguish an empty object from an empty array.
     public var keys: [String]? {
         return (self as? [JSON.ObjectElement])?.compactMap { $0.key }
     }
     
-    /// Get all values in the current structure
+    /// The values in an object or array, in order.
     public var values: [Value]? {
         return (self as? [JSON.ArrayElement])?.map { $0.value } ?? (self as? [JSON.ObjectElement])?.map { $0.value }
     }
@@ -169,7 +166,7 @@ public extension Array where Element == JSON.ObjectElement {
         return contains(where: { $0.key == key })
     }
     /**
-     Set the value for a key. An existing key keeps its position, a new key is appended.
+     Replace the value of the first matching key in place or append a new key at the end.
      - parameter key: key to set
      - parameter value: new value
      */
@@ -181,7 +178,7 @@ public extension Array where Element == JSON.ObjectElement {
         }
     }
     /**
-     Remove a key from the object
+     Remove all members with the given key.
      - parameter key: key to remove
      */
     mutating func removeValue(forKey key: String) {
@@ -216,7 +213,7 @@ extension Int: Value, JSONStringRepresentable {
 extension Double: Value, JSONStringRepresentable {
     /**
      Return the string representation of this double precision floating point number
-     - returns: double as string. Uses default system number formatter. JSON has no representation for infinity and NaN, so they are written as null
+     - returns: The number as JSON, or `null` for infinity or NaN.
      */
     public func stringRepresentation() -> String { return isFinite ? String(self) : "null" }
 }
@@ -293,11 +290,14 @@ extension Array: Value, JSONStructureRepresentable where Array.Element: JSONElem
 }
 
 /**
- Create a representation of the JSON document that is parsed. Does not use Apple's `JSONSerialization` class and therefore keeps the order of the keys in the set as it's enountered.
+ Parse and construct ordered JSON values.
+
+ Parsing a string or UTF-8 data preserves object key order at every level. Use `object(_:)` to construct an object with a specified key order.
  */
 open class JSON {
     /// Representation for null value
     public class NULL {
+        /// Create a JSON `null` value.
         public init() {}
     }
     
@@ -306,6 +306,7 @@ open class JSON {
         /// Array element value
         public var value: Value
         
+        /// Create an array element containing the given value.
         public init(value: Value) {
             self.value = value
         }
@@ -318,12 +319,20 @@ open class JSON {
         /// Object element value
         public var value: Value
         
+        /// Create an object member with the given key and value.
         public init(key: String, value: Value) {
             self.key = key
             self.value = value
         }
     }
     
+    /**
+     Parse a UTF-8 JSON document with an object or array at the top level.
+
+     - parameter data: The UTF-8 encoded JSON. A leading UTF-8 byte order mark is accepted.
+     - returns: A `JSONObject` or `JSONArray` as a `Value`.
+     - throws: `SerializationError`, including `invalidJSON` for invalid UTF-8 or numeric overflow.
+     */
     public static func parse(data: Data) throws -> Value {
         // documents which are not valid UTF-8 are rejected
         guard String(data: data, encoding: .utf8) != nil else {
@@ -334,11 +343,11 @@ open class JSON {
     }
     
     /**
-     Return a JSON structure value
+     Parse a JSON string with an object or array at the top level.
      
-     - parameter string: String representation of JSON
-     - returns: An array of `ArrayElement`s or `ObjectElemet`s
-     - throws: `SerializationError`
+     - parameter string: The JSON document.
+     - returns: A `JSONObject` or `JSONArray` as a `Value`.
+     - throws: `SerializationError`, including `invalidJSON` for numeric overflow.
      */
     public static func parse(string: String) throws -> Value {
         var parser = Parser(bytes: Array(string.utf8))
@@ -346,11 +355,11 @@ open class JSON {
     }
     
     /**
-     Convert JSON compatible Foundation objects (e.g. dictionary and array literals) into a JSON structure.
-     The key order of dictionaries is not defined, use `JSON.object(_:)` to create an object with a defined key order.
+     Convert a JSON-compatible Foundation array or dictionary using `JSONSerialization`.
+     Use `JSON.object(_:)` to specify the order of object keys when constructing an object.
      
      - parameter object: array or dictionary which can be serialized by `JSONSerialization`
-     - returns: An array of `ArrayElement`s or `ObjectElemet`s
+     - returns: A `JSONObject` or `JSONArray` as a `Value`.
      - throws: `SerializationError.invalidJSON` if `JSONSerialization` can't serialize the object
        (e.g. a top-level scalar, a non-string key, NaN or an unsupported type), errors of `JSONSerialization` or `SerializationError`
      */

@@ -9,7 +9,7 @@
 
 I needed a JSON parser that has all of the items in dictionaries to be sorted to work around an issue where an existing API couldn't be changed to return objects in an array. In my quest to find this, I noticed almost all parsers used `JSONSerialization` from Apple to create their dictionaries and the dictionaries (quite correctly) has no order, but it was not consistent. Different platforms (simulator vs device) would give different orders and this is not something I could accept in my work.
 
-The parser is now pure Swift and returns an array of either `JSON.ArrayValues` or `JSON.ObjectValues` (depending on what the structure was when they were parsed). This can be accessed by subscripting a `String` or `Int` and then cast to get values. Most importantly for me, you can get .allKeys from the array of `JSON.ObjectValues` and they are sorted in the order they were in the JSON file because JSONSwift is: A JSON parser written from the ground up in pure Swift. It is a functional recursive descent parser.
+Tisander parses JSON into a `Value`. Objects are represented as `JSONObject` and arrays as `JSONArray`. Use a `String` subscript for object members or an `Int` subscript for array elements, then cast scalar values to their Swift types. An object's `keys` are returned in the order they appeared in the JSON, including in nested objects.
 
 ## Installing
 
@@ -46,12 +46,13 @@ pod 'Tisander', '~> 1.0'
 
 Copy `JSON.swift` file into your project. Or just import the framework. That's it. :)
 
-## How to use:
+## Usage
 
 ### Parse JSON Object
 
 ```swift
-// Data
+import Tisander
+
 let jsonString = """
 {
     "Monday": [
@@ -82,7 +83,7 @@ let jsonString = """
 """
 ```
 
-Call the static method `JSON.parse(string:)` with the jsonString string, and use optional chaining to get the values you want:
+Parse the string with `JSON.parse(string:)` and use optional chaining to read its values.
 
 ```swift
 var parsedJSON: Value?
@@ -109,6 +110,24 @@ mondayValues?.forEach({ (day) in
 //  Test Driven Development
 //  Java Tools
 ```
+
+Use `JSON.parse(data:)` for UTF-8 input. Both parsing methods expect an object or array at the top level. `asObject` and `asArray` distinguish empty objects from empty arrays, and `isNull` identifies a JSON `null`.
+
+### Build and edit an ordered object
+
+```swift
+import Tisander
+
+var settings = JSON.object(["theme": "light", "retries": 3])
+settings.set("theme", "dark")
+settings.set("enabled", true)
+settings.removeValue(forKey: "retries")
+
+print(settings.toJSONString())
+// {"theme":"dark","enabled":true}
+```
+
+`set(_:_:)` keeps an existing key in place and appends a new key at the end. Use `toJSONData()` to get UTF-8 output or `append(value:)` to add an element to a `JSONArray`. `JSON.parse(object:)` accepts Foundation arrays and dictionaries. Use `JSON.object(_:)` when you need to specify the order of object keys.
 
 ## Authors
 
