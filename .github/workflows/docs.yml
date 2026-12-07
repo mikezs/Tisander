@@ -74,6 +74,7 @@ jobs:
       group: tisander-docs-publish
       cancel-in-progress: false
     permissions:
+      actions: read
       contents: write
       pages: write
       id-token: write
@@ -106,10 +107,28 @@ jobs:
           fi
           echo 'current=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        id: pages_artifact
         if: steps.sync.outputs.current == 'true'
         with:
           path: ${{ runner.temp }}/generated-docs
           include-hidden-files: true
+      - name: Wait for the Pages artifact
+        if: steps.sync.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages_artifact.outputs.artifact_id }}
+        run: |
+          test -n "$PAGES_ARTIFACT_ID"
+          for attempt in {1..10}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq '.artifacts[] | select(.name == "github-pages" and (.expired | not)) | .id' \
+              | grep -Fx "$PAGES_ARTIFACT_ID"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Pages artifact $PAGES_ARTIFACT_ID did not become visible."
+          exit 1
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
         if: steps.sync.outputs.current == 'true'
