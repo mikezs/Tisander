@@ -28,12 +28,15 @@ jobs:
       - name: Generate API reference
         run: |
           gem install jazzy --version 0.15.5 --no-document
-          swift build --target Tisander
+          # Use the native layout so symbol extraction can find debug/Modules.
+          swift build --build-system native --target Tisander
+          modules="$(swift build --build-system native --show-bin-path)/Modules"
+          test -f "$modules/Tisander.swiftmodule"
           graphs="$RUNNER_TEMP/tisander-symbolgraphs"
           mkdir -p "$graphs"
           swift symbolgraph-extract \
             -module-name Tisander \
-            -I "$(swift build --show-bin-path)/Modules" \
+            -I "$modules" \
             -target "$(swift -print-target-info | jq -r '.target.triple')" \
             -minimum-access-level public \
             -skip-synthesized-members \
