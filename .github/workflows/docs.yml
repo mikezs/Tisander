@@ -51,6 +51,7 @@ jobs:
             --readme README.md \
             --output "$RUNNER_TEMP/generated-docs"
           rm -f "$RUNNER_TEMP/generated-docs/undocumented.json"
+          touch "$RUNNER_TEMP/generated-docs/.nojekyll"
           test -s "$RUNNER_TEMP/generated-docs/index.html"
           test -s "$RUNNER_TEMP/generated-docs/docsets/Tisander.tgz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
