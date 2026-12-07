@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: tisander-docs-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -52,8 +48,11 @@ jobs:
             --source-host-url https://github.com/mikezs/Tisander \
             --source-host-files-url https://github.com/mikezs/Tisander/blob/master \
             --root-url https://mbignell.com/Tisander/ \
-            --readme-path README.md \
+            --readme README.md \
             --output "$RUNNER_TEMP/generated-docs"
+          rm -f "$RUNNER_TEMP/generated-docs/undocumented.json"
+          test -s "$RUNNER_TEMP/generated-docs/index.html"
+          test -s "$RUNNER_TEMP/generated-docs/docsets/Tisander.tgz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generated-docs
@@ -67,6 +66,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    concurrency:
+      group: tisander-docs-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       pages: write

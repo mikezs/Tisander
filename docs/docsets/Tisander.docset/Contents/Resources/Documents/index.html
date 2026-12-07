@@ -8,19 +8,27 @@
     <script src="js/jquery.min.js" defer></script>
     <script src="js/jazzy.js" defer></script>
     
+    <script src="js/lunr.min.js" defer></script>
+    <script src="js/typeahead.jquery.js" defer></script>
+    <script src="js/jazzy.search.js" defer></script>
   </head>
   <body>
     <a title="Tisander  Reference"></a>
     <header>
       <div class="content-wrapper">
-        <p><a href="index.html">Tisander Docs</a> (100% documented)</p>
+        <p><a href="index.html">Tisander 2.0.0 Docs</a> (91% documented)</p>
+        <p class="header-right"><a href="https://github.com/mikezs/Tisander"><img src="img/gh.png" alt="GitHub"/>View on GitHub</a></p>
+        <p class="header-right"><a href="dash-feed://https%3A%2F%2Fmbignell.com%2FTisander%2Fdocsets%2FTisander.xml"><img src="img/dash.png" alt="Dash"/>Install in Dash</a></p>
+        <div class="header-right">
+          <form role="search" action="search.json">
+            <input type="text" placeholder="Search documentation" data-typeahead>
+          </form>
+        </div>
       </div>
     </header>
     <div class="content-wrapper">
       <p id="breadcrumbs">
-        <a href="index.html">Tisander Reference</a>
-        <img id="carat" src="img/carat.png" />
-        Tisander  Reference
+        <a href="index.html">Tisander</a>
       </p>
     </div>
     <div class="content-wrapper">
@@ -31,6 +39,15 @@
             <ul class="nav-group-tasks">
               <li class="nav-group-task">
                 <a href="Classes/JSON.html">JSON</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Classes/JSON/NULL.html">– NULL</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Classes/JSON/ArrayElement.html">– ArrayElement</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Classes/JSON/ObjectElement.html">– ObjectElement</a>
               </li>
             </ul>
           </li>
@@ -43,10 +60,44 @@
             </ul>
           </li>
           <li class="nav-group-name">
+            <a href="Extensions.html">Extensions</a>
+            <ul class="nav-group-tasks">
+              <li class="nav-group-task">
+                <a href="Extensions/Array.html">Array</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/Bool.html">Bool</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/Double.html">Double</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/Int.html">Int</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/String.html">String</a>
+              </li>
+            </ul>
+          </li>
+          <li class="nav-group-name">
             <a href="Protocols.html">Protocols</a>
             <ul class="nav-group-tasks">
               <li class="nav-group-task">
+                <a href="Protocols/JSONStringRepresentable.html">JSONStringRepresentable</a>
+              </li>
+              <li class="nav-group-task">
                 <a href="Protocols/Value.html">Value</a>
+              </li>
+            </ul>
+          </li>
+          <li class="nav-group-name">
+            <a href="Typealiases.html">Type Aliases</a>
+            <ul class="nav-group-tasks">
+              <li class="nav-group-task">
+                <a href="Typealiases.html#/s:8Tisander9JSONArraya">JSONArray</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Typealiases.html#/s:8Tisander10JSONObjecta">JSONObject</a>
               </li>
             </ul>
           </li>
@@ -58,30 +109,44 @@
             
             <h1 id='tisander' class='heading'>Tisander</h1>
 
-<p><a href="https://travis-ci.org/mikezs/Tisander"><img src="https://travis-ci.org/mikezs/Tisander.svg?branch=master" alt="Build Status"></a>
-<a href="https://codecov.io/gh/mikezs/Tisander"><img src="https://img.shields.io/codecov/c/github/mikezs/Tisander.svg" alt="Code Coverage"></a>
+<p><a href="https://github.com/mikezs/Tisander/actions/workflows/swift.yml"><img src="https://github.com/mikezs/Tisander/actions/workflows/swift.yml/badge.svg?branch=master" alt="Swift CI"></a>
 <a href="https://mikezs.github.io/Tisander"><img src="https://mikezs.github.io/Tisander/badge.svg" alt="Documentation"></a>
-<a href="https://cocoapods.org/pods/Tisander"><img src="https://img.shields.io/cocoapods/dt/Tisander.svg" alt="CocoaPods"></a>
-<a href="https://swift.org"><img src="https://img.shields.io/badge/Swift-4.1-orange.svg" alt="Swift"></a>
-<a href="https://developer.apple.com/xcode"><img src="https://img.shields.io/badge/Xcode-9.4-blue.svg" alt="Xcode"></a>
+<a href="https://swift.org"><img src="https://img.shields.io/badge/SwiftPM-5.7%2B-orange.svg" alt="SwiftPM"></a>
 <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-red.svg" alt="MIT"></a></p>
 <h2 id='ordered-json-parser-in-pure-swift' class='heading'>Ordered JSON parser in pure Swift</h2>
 
 <p>I needed a JSON parser that has all of the items in dictionaries to be sorted to work around an issue where an existing API couldn&rsquo;t be changed to return objects in an array. In my quest to find this, I noticed almost all parsers used <code>JSONSerialization</code> from Apple to create their dictionaries and the dictionaries (quite correctly) has no order, but it was not consistent. Different platforms (simulator vs device) would give different orders and this is not something I could accept in my work.</p>
 
-<p>The parser is now pure Swift and returns an array of either <code>JSON.ArrayValues</code> or <code>JSON.ObjectValues</code> (depending on what the structure was when they were parsed). This can be accessed by subscripting a <code>String</code> or <code>Int</code> and then cast to get values. Most importantly for me, you can get .allKeys from the array of <code>JSON.ObjectValues</code> and they are sorted in the order they were in the JSON file because JSONSwift is: A JSON parser written from the ground up in pure Swift. It is a functional recursive descent parser.</p>
+<p>Tisander parses JSON into a <code><a href="Protocols/Value.html">Value</a></code>. Objects are represented as <code><a href="Typealiases.html#/s:8Tisander10JSONObjecta">JSONObject</a></code> and arrays as <code><a href="Typealiases.html#/s:8Tisander9JSONArraya">JSONArray</a></code>. Use a <code>String</code> subscript for object members or an <code>Int</code> subscript for array elements, then cast scalar values to their Swift types. An object&rsquo;s <code>keys</code> are returned in the order they appeared in the JSON, including in nested objects.</p>
 <h2 id='installing' class='heading'>Installing</h2>
-<h3 id='cocoapods' class='heading'>Cocoapods</h3>
+<h3 id='swift-package-manager' class='heading'>Swift Package Manager</h3>
 
-<p>Add this to your Podfile</p>
+<p>Tisander 2.0.0 requires Swift 5.7 or later.
+In Xcode, choose <strong>File → Add Package Dependencies</strong>, enter <code>https://github.com/mikezs/Tisander.git</code>, set the minimum version to <code>2.0.0</code>, and add the <code>Tisander</code> product to your target.</p>
+
+<p>For a Swift package, add the dependency to <code>Package.swift</code> and include its product in your target&rsquo;s dependencies.</p>
+<pre class="highlight swift"><code><span class="o">.</span><span class="nf">package</span><span class="p">(</span><span class="nv">url</span><span class="p">:</span> <span class="s">"https://github.com/mikezs/Tisander.git"</span><span class="p">,</span> <span class="nv">from</span><span class="p">:</span> <span class="s">"2.0.0"</span><span class="p">)</span>
+</code></pre>
+<pre class="highlight swift"><code><span class="o">.</span><span class="nf">product</span><span class="p">(</span><span class="nv">name</span><span class="p">:</span> <span class="s">"Tisander"</span><span class="p">,</span> <span class="nv">package</span><span class="p">:</span> <span class="s">"Tisander"</span><span class="p">)</span>
+</code></pre>
+
+<p>Use <code>import Tisander</code> in your Swift files.</p>
+
+<p>If you’re upgrading from Tisander 1.x, review the breaking changes before updating your dependency. <a href="https://github.com/mikezs/Tisander/releases/tag/2.0.0">Tisander 2.0.0 release notes</a></p>
+<h3 id='cocoapods-deprecated' class='heading'>CocoaPods (deprecated)</h3>
+
+<p>CocoaPods distribution for Tisander is deprecated as of 1.1.0. Use Swift Package Manager for new versions. Existing CocoaPods users can continue installing previously published versions as Trunk moves to read-only. <a href="https://blog.cocoapods.org/CocoaPods-Specs-Repo/">CocoaPods Trunk read-only announcement</a></p>
+
+<p>To install the legacy CocoaPods release, add this to your Podfile.</p>
 <pre class="highlight plaintext"><code>pod 'Tisander', '~&gt; 1.0'
 </code></pre>
 <h3 id='manual' class='heading'>Manual</h3>
 
 <p>Copy <code>JSON.swift</code> file into your project. Or just import the framework. That&rsquo;s it. :)</p>
-<h2 id='how-to-use' class='heading'>How to use:</h2>
+<h2 id='usage' class='heading'>Usage</h2>
 <h3 id='parse-json-object' class='heading'>Parse JSON Object</h3>
-<pre class="highlight swift"><code><span class="c1">// Data</span>
+<pre class="highlight swift"><code><span class="kd">import</span> <span class="kt">Tisander</span>
+
 <span class="k">let</span> <span class="nv">jsonString</span> <span class="o">=</span> <span class="s">"""
 {
     "</span><span class="kt">Monday</span><span class="s">": [
@@ -112,7 +177,7 @@
 """</span>
 </code></pre>
 
-<p>Call the static method <code><a href="Classes/JSON.html#/s:8Tisander4JSONC5parseAA5Value_pSS6string_tKFZ">JSON.parse(string:)</a></code> with the jsonString string, and use optional chaining to get the values you want:</p>
+<p>Parse the string with <code><a href="Classes/JSON.html#/s:8Tisander4JSONC5parse6stringAA5Value_pSS_tKFZ">JSON.parse(string:)</a></code> and use optional chaining to read its values.</p>
 <pre class="highlight swift"><code><span class="k">var</span> <span class="nv">parsedJSON</span><span class="p">:</span> <span class="kt">Value</span><span class="p">?</span>
 
 <span class="k">do</span> <span class="p">{</span>
@@ -137,6 +202,21 @@
 <span class="c1">//  Test Driven Development</span>
 <span class="c1">//  Java Tools</span>
 </code></pre>
+
+<p>Use <code><a href="Classes/JSON.html#/s:8Tisander4JSONC5parse4dataAA5Value_p10Foundation4DataV_tKFZ">JSON.parse(data:)</a></code> for UTF-8 input. Both parsing methods expect an object or array at the top level. <code>asObject</code> and <code>asArray</code> distinguish empty objects from empty arrays, and <code>isNull</code> identifies a JSON <code>null</code>.</p>
+<h3 id='build-and-edit-an-ordered-object' class='heading'>Build and edit an ordered object</h3>
+<pre class="highlight swift"><code><span class="kd">import</span> <span class="kt">Tisander</span>
+
+<span class="k">var</span> <span class="nv">settings</span> <span class="o">=</span> <span class="kt">JSON</span><span class="o">.</span><span class="nf">object</span><span class="p">([</span><span class="s">"theme"</span><span class="p">:</span> <span class="s">"light"</span><span class="p">,</span> <span class="s">"retries"</span><span class="p">:</span> <span class="mi">3</span><span class="p">])</span>
+<span class="n">settings</span><span class="o">.</span><span class="nf">set</span><span class="p">(</span><span class="s">"theme"</span><span class="p">,</span> <span class="s">"dark"</span><span class="p">)</span>
+<span class="n">settings</span><span class="o">.</span><span class="nf">set</span><span class="p">(</span><span class="s">"enabled"</span><span class="p">,</span> <span class="kc">true</span><span class="p">)</span>
+<span class="n">settings</span><span class="o">.</span><span class="nf">removeValue</span><span class="p">(</span><span class="nv">forKey</span><span class="p">:</span> <span class="s">"retries"</span><span class="p">)</span>
+
+<span class="nf">print</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="nf">toJSONString</span><span class="p">())</span>
+<span class="c1">// {"theme":"dark","enabled":true}</span>
+</code></pre>
+
+<p><code>set(_:_:)</code> keeps an existing key in place and appends a new key at the end. Use <code>toJSONData()</code> to get UTF-8 output or <code>append(value:)</code> to add an element to a <code><a href="Typealiases.html#/s:8Tisander9JSONArraya">JSONArray</a></code>. <code><a href="Classes/JSON.html#/s:8Tisander4JSONC5parse6objectAA5Value_pyp_tKFZ">JSON.parse(object:)</a></code> accepts Foundation arrays and dictionaries. Use <code><a href="Classes/JSON.html#/s:8Tisander4JSONC6objectySayAC13ObjectElementVGs13KeyValuePairsVySSAA0G0_pGFZ">JSON.object(_:)</a></code> when you need to specify the order of object keys.</p>
 <h2 id='authors' class='heading'>Authors</h2>
 <h4 id='tisander-author' class='heading'>Tisander author:</h4>
 
@@ -150,11 +230,10 @@
           </section>
         </section>
         <section id="footer">
-          <p>&copy; 2018 <a class="link" href="https://mikezs.github.io/Tisander" target="_blank" rel="external">Mike Bignell</a>. All rights reserved. (Last updated: 2018-07-05)</p>
-          <p>Generated by <a class="link" href="https://github.com/realm/jazzy" target="_blank" rel="external">jazzy ♪♫ v0.9.3</a>, a <a class="link" href="https://realm.io" target="_blank" rel="external">Realm</a> project.</p>
+          <p>&copy; 2026 <a class="link" href="https://mbignell.com" target="_blank" rel="external noopener">Mike Bignell</a>. All rights reserved. (Last updated: 2026-12-07)</p>
+          <p>Generated by <a class="link" href="https://github.com/realm/jazzy" target="_blank" rel="external noopener">jazzy ♪♫ v0.15.5</a>, a <a class="link" href="https://realm.io" target="_blank" rel="external noopener">Realm</a> project.</p>
         </section>
       </article>
     </div>
   </body>
-</div>
 </html>

@@ -8,19 +8,31 @@
     <script src="../js/jquery.min.js" defer></script>
     <script src="../js/jazzy.js" defer></script>
     
+    <script src="../js/lunr.min.js" defer></script>
+    <script src="../js/typeahead.jquery.js" defer></script>
+    <script src="../js/jazzy.search.js" defer></script>
   </head>
   <body>
     <a name="//apple_ref/swift/Enum/SerializationError" class="dashAnchor"></a>
     <a title="SerializationError Enumeration Reference"></a>
     <header>
       <div class="content-wrapper">
-        <p><a href="../index.html">Tisander Docs</a> (100% documented)</p>
+        <p><a href="../index.html">Tisander 2.0.0 Docs</a> (91% documented)</p>
+        <p class="header-right"><a href="https://github.com/mikezs/Tisander"><img src="../img/gh.png" alt="GitHub"/>View on GitHub</a></p>
+        <p class="header-right"><a href="dash-feed://https%3A%2F%2Fmbignell.com%2FTisander%2Fdocsets%2FTisander.xml"><img src="../img/dash.png" alt="Dash"/>Install in Dash</a></p>
+        <div class="header-right">
+          <form role="search" action="../search.json">
+            <input type="text" placeholder="Search documentation" data-typeahead>
+          </form>
+        </div>
       </div>
     </header>
     <div class="content-wrapper">
       <p id="breadcrumbs">
-        <a href="../index.html">Tisander Reference</a>
-        <img id="carat" src="../img/carat.png" />
+        <a href="../index.html">Tisander</a>
+        <img id="carat" src="../img/carat.png" alt=""/>
+        <a href="../Enums.html">Enumerations</a>
+        <img id="carat" src="../img/carat.png" alt=""/>
         SerializationError Enumeration Reference
       </p>
     </div>
@@ -33,6 +45,15 @@
               <li class="nav-group-task">
                 <a href="../Classes/JSON.html">JSON</a>
               </li>
+              <li class="nav-group-task">
+                <a href="../Classes/JSON/NULL.html">– NULL</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Classes/JSON/ArrayElement.html">– ArrayElement</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Classes/JSON/ObjectElement.html">– ObjectElement</a>
+              </li>
             </ul>
           </li>
           <li class="nav-group-name">
@@ -44,10 +65,44 @@
             </ul>
           </li>
           <li class="nav-group-name">
+            <a href="../Extensions.html">Extensions</a>
+            <ul class="nav-group-tasks">
+              <li class="nav-group-task">
+                <a href="../Extensions/Array.html">Array</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Extensions/Bool.html">Bool</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Extensions/Double.html">Double</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Extensions/Int.html">Int</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Extensions/String.html">String</a>
+              </li>
+            </ul>
+          </li>
+          <li class="nav-group-name">
             <a href="../Protocols.html">Protocols</a>
             <ul class="nav-group-tasks">
               <li class="nav-group-task">
+                <a href="../Protocols/JSONStringRepresentable.html">JSONStringRepresentable</a>
+              </li>
+              <li class="nav-group-task">
                 <a href="../Protocols/Value.html">Value</a>
+              </li>
+            </ul>
+          </li>
+          <li class="nav-group-name">
+            <a href="../Typealiases.html">Type Aliases</a>
+            <ul class="nav-group-tasks">
+              <li class="nav-group-task">
+                <a href="../Typealiases.html#/s:8Tisander9JSONArraya">JSONArray</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="../Typealiases.html#/s:8Tisander10JSONObjecta">JSONObject</a>
               </li>
             </ul>
           </li>
@@ -59,12 +114,17 @@
             <h1>SerializationError</h1>
               <div class="declaration">
                 <div class="language">
-                  <pre class="highlight swift"><code><span class="kd">public</span> <span class="kd">enum</span> <span class="kt">SerializationError</span> <span class="p">:</span> <span class="kt">String</span><span class="p">,</span> <span class="kt">Error</span></code></pre>
+                  
+                  <pre class="highlight swift"><code><span class="kd">enum</span> <span class="kt">SerializationError</span></code></pre>
+<pre class="highlight swift"><code><span class="kd">extension</span> <span class="kt">SerializationError</span> <span class="p">:</span> <span class="kt">Equatable</span><span class="p">,</span> <span class="kt">Error</span><span class="p">,</span> <span class="kt">Hashable</span><span class="p">,</span> <span class="kt">RawRepresentable</span><span class="p">,</span> <span class="kt">Sendable</span><span class="p">,</span> <span class="kt">SendableMetatype</span></code></pre>
 
                 </div>
               </div>
-            <p>Errors when parsing JSON string</p>
+            <p>Errors reported while parsing JSON.</p>
 
+              <div class="slightly-smaller">
+                <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L14">Show on GitHub</a>
+              </div>
           </section>
           <section class="section task-group-section">
             <div class="task-group">
@@ -72,9 +132,9 @@
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO18unterminatedObjectA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO18unterminatedObjectyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/unterminatedObject" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO18unterminatedObjectA2CmF">unterminatedObject</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO18unterminatedObjectyA2CmF">unterminatedObject</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -93,15 +153,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L16">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO17unterminatedArrayA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO17unterminatedArrayyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/unterminatedArray" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO17unterminatedArrayA2CmF">unterminatedArray</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO17unterminatedArrayyA2CmF">unterminatedArray</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -120,15 +183,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L18">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO18unterminatedStringA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO18unterminatedStringyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/unterminatedString" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO18unterminatedStringA2CmF">unterminatedString</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO18unterminatedStringyA2CmF">unterminatedString</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -147,15 +213,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L20">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO11invalidJSONA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO11invalidJSONyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/invalidJSON" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO11invalidJSONA2CmF">invalidJSON</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO11invalidJSONyA2CmF">invalidJSON</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -163,7 +232,7 @@
                     <section class="section">
                       <div class="pointer"></div>
                       <div class="abstract">
-                        <p>Invalid JSON</p>
+                        <p>Invalid JSON, unsupported input, or a numeric literal outside the finite <code>Double</code> range.</p>
 
                       </div>
                       <div class="declaration">
@@ -174,15 +243,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L22">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO19invalidArrayElementA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO19invalidArrayElementyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/invalidArrayElement" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO19invalidArrayElementA2CmF">invalidArrayElement</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO19invalidArrayElementyA2CmF">invalidArrayElement</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -201,15 +273,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L24">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO28invalidNumberMissingExponentA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO28invalidNumberMissingExponentyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/invalidNumberMissingExponent" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO28invalidNumberMissingExponentA2CmF">invalidNumberMissingExponent</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO28invalidNumberMissingExponentyA2CmF">invalidNumberMissingExponent</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -228,15 +303,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L26">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO37invalidNumberMissingFractionalElementA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO37invalidNumberMissingFractionalElementyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/invalidNumberMissingFractionalElement" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO37invalidNumberMissingFractionalElementA2CmF">invalidNumberMissingFractionalElement</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO37invalidNumberMissingFractionalElementyA2CmF">invalidNumberMissingFractionalElement</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -255,15 +333,18 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L28">Show on GitHub</a>
+                      </div>
                     </section>
                   </div>
                 </li>
                 <li class="item">
                   <div>
                     <code>
-                    <a name="/s:8Tisander18SerializationErrorO19unexpectedEndOfFileA2CmF"></a>
+                    <a name="/s:8Tisander18SerializationErrorO19unexpectedEndOfFileyA2CmF"></a>
                     <a name="//apple_ref/swift/Element/unexpectedEndOfFile" class="dashAnchor"></a>
-                    <a class="token" href="#/s:8Tisander18SerializationErrorO19unexpectedEndOfFileA2CmF">unexpectedEndOfFile</a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO19unexpectedEndOfFileyA2CmF">unexpectedEndOfFile</a>
                     </code>
                   </div>
                   <div class="height-container">
@@ -282,6 +363,68 @@
 
                         </div>
                       </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L30">Show on GitHub</a>
+                      </div>
+                    </section>
+                  </div>
+                </li>
+                <li class="item">
+                  <div>
+                    <code>
+                    <a name="/s:8Tisander18SerializationErrorO8rawValueACSgSS_tcfc"></a>
+                    <a name="//apple_ref/swift/Constructor/init(rawValue:)" class="dashAnchor"></a>
+                    <a class="token" href="#/s:8Tisander18SerializationErrorO8rawValueACSgSS_tcfc">init(rawValue:<wbr>)</a>
+                    </code>
+                  </div>
+                  <div class="height-container">
+                    <div class="pointer-container"></div>
+                    <section class="section">
+                      <div class="pointer"></div>
+                      <div class="abstract">
+                        <p>Creates a new instance with the specified raw value.</p>
+
+<p>If there is no value of the type that corresponds with the specified raw
+value, this initializer returns <code>nil</code>. For example:</p>
+<pre class="highlight swift"><code><span class="kd">enum</span> <span class="kt">PaperSize</span><span class="p">:</span> <span class="kt">String</span> <span class="p">{</span>
+    <span class="k">case</span> <span class="kt">A4</span><span class="p">,</span> <span class="kt">A5</span><span class="p">,</span> <span class="kt">Letter</span><span class="p">,</span> <span class="kt">Legal</span>
+<span class="p">}</span>
+
+<span class="nf">print</span><span class="p">(</span><span class="kt">PaperSize</span><span class="p">(</span><span class="nv">rawValue</span><span class="p">:</span> <span class="s">"Legal"</span><span class="p">))</span>
+<span class="c1">// Prints "Optional(PaperSize.Legal)"</span>
+
+<span class="nf">print</span><span class="p">(</span><span class="kt">PaperSize</span><span class="p">(</span><span class="nv">rawValue</span><span class="p">:</span> <span class="s">"Tabloid"</span><span class="p">))</span>
+<span class="c1">// Prints "nil"</span>
+</code></pre>
+
+                      </div>
+                      <div class="declaration">
+                        <h4>Declaration</h4>
+                        <div class="language">
+                          <p class="aside-title">Swift</p>
+                          <pre class="highlight swift"><code><span class="nf">init</span><span class="p">?(</span><span class="nv">rawValue</span><span class="p">:</span> <span class="kt">String</span><span class="p">)</span></code></pre>
+
+                        </div>
+                      </div>
+                      <div>
+                        <h4>Parameters</h4>
+                        <table class="graybox">
+                          <tbody>
+                            <tr>
+                              <td>
+                                <code>
+                                <em>rawValue</em>
+                                </code>
+                              </td>
+                              <td>
+                                <div>
+                                  <p>The raw value to use for the new instance.</p>
+                                </div>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
                     </section>
                   </div>
                 </li>
@@ -290,11 +433,10 @@
           </section>
         </section>
         <section id="footer">
-          <p>&copy; 2018 <a class="link" href="https://mikezs.github.io/Tisander" target="_blank" rel="external">Mike Bignell</a>. All rights reserved. (Last updated: 2018-07-05)</p>
-          <p>Generated by <a class="link" href="https://github.com/realm/jazzy" target="_blank" rel="external">jazzy ♪♫ v0.9.3</a>, a <a class="link" href="https://realm.io" target="_blank" rel="external">Realm</a> project.</p>
+          <p>&copy; 2026 <a class="link" href="https://mbignell.com" target="_blank" rel="external noopener">Mike Bignell</a>. All rights reserved. (Last updated: 2026-12-07)</p>
+          <p>Generated by <a class="link" href="https://github.com/realm/jazzy" target="_blank" rel="external noopener">jazzy ♪♫ v0.15.5</a>, a <a class="link" href="https://realm.io" target="_blank" rel="external noopener">Realm</a> project.</p>
         </section>
       </article>
     </div>
   </body>
-</div>
 </html>

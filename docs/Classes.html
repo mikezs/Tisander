@@ -8,19 +8,29 @@
     <script src="js/jquery.min.js" defer></script>
     <script src="js/jazzy.js" defer></script>
     
+    <script src="js/lunr.min.js" defer></script>
+    <script src="js/typeahead.jquery.js" defer></script>
+    <script src="js/jazzy.search.js" defer></script>
   </head>
   <body>
     <a name="//apple_ref/swift/Section/Classes" class="dashAnchor"></a>
     <a title="Classes  Reference"></a>
     <header>
       <div class="content-wrapper">
-        <p><a href="index.html">Tisander Docs</a> (100% documented)</p>
+        <p><a href="index.html">Tisander 2.0.0 Docs</a> (91% documented)</p>
+        <p class="header-right"><a href="https://github.com/mikezs/Tisander"><img src="img/gh.png" alt="GitHub"/>View on GitHub</a></p>
+        <p class="header-right"><a href="dash-feed://https%3A%2F%2Fmbignell.com%2FTisander%2Fdocsets%2FTisander.xml"><img src="img/dash.png" alt="Dash"/>Install in Dash</a></p>
+        <div class="header-right">
+          <form role="search" action="search.json">
+            <input type="text" placeholder="Search documentation" data-typeahead>
+          </form>
+        </div>
       </div>
     </header>
     <div class="content-wrapper">
       <p id="breadcrumbs">
-        <a href="index.html">Tisander Reference</a>
-        <img id="carat" src="img/carat.png" />
+        <a href="index.html">Tisander</a>
+        <img id="carat" src="img/carat.png" alt=""/>
         Classes  Reference
       </p>
     </div>
@@ -33,6 +43,15 @@
               <li class="nav-group-task">
                 <a href="Classes/JSON.html">JSON</a>
               </li>
+              <li class="nav-group-task">
+                <a href="Classes/JSON/NULL.html">– NULL</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Classes/JSON/ArrayElement.html">– ArrayElement</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Classes/JSON/ObjectElement.html">– ObjectElement</a>
+              </li>
             </ul>
           </li>
           <li class="nav-group-name">
@@ -44,10 +63,44 @@
             </ul>
           </li>
           <li class="nav-group-name">
+            <a href="Extensions.html">Extensions</a>
+            <ul class="nav-group-tasks">
+              <li class="nav-group-task">
+                <a href="Extensions/Array.html">Array</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/Bool.html">Bool</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/Double.html">Double</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/Int.html">Int</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Extensions/String.html">String</a>
+              </li>
+            </ul>
+          </li>
+          <li class="nav-group-name">
             <a href="Protocols.html">Protocols</a>
             <ul class="nav-group-tasks">
               <li class="nav-group-task">
+                <a href="Protocols/JSONStringRepresentable.html">JSONStringRepresentable</a>
+              </li>
+              <li class="nav-group-task">
                 <a href="Protocols/Value.html">Value</a>
+              </li>
+            </ul>
+          </li>
+          <li class="nav-group-name">
+            <a href="Typealiases.html">Type Aliases</a>
+            <ul class="nav-group-tasks">
+              <li class="nav-group-task">
+                <a href="Typealiases.html#/s:8Tisander9JSONArraya">JSONArray</a>
+              </li>
+              <li class="nav-group-task">
+                <a href="Typealiases.html#/s:8Tisander10JSONObjecta">JSONObject</a>
               </li>
             </ul>
           </li>
@@ -76,7 +129,9 @@
                     <section class="section">
                       <div class="pointer"></div>
                       <div class="abstract">
-                        <p>Create a representation of the JSON document that is parsed. Does not use Apple&rsquo;s <code>JSONSerialization</code> class and therefore keeps the order of the keys in the set as it&rsquo;s enountered.</p>
+                        <p>Parse and construct ordered JSON values.</p>
+
+<p>Parsing a string or UTF-8 data preserves object key order at every level. Use <code>object(_:)</code> to construct an object with a specified key order.</p>
 
                         <a href="Classes/JSON.html" class="slightly-smaller">See more</a>
                       </div>
@@ -84,9 +139,12 @@
                         <h4>Declaration</h4>
                         <div class="language">
                           <p class="aside-title">Swift</p>
-                          <pre class="highlight swift"><code><span class="kd">open</span> <span class="kd">class</span> <span class="kt">JSON</span></code></pre>
+                          <pre class="highlight swift"><code><span class="kd">class</span> <span class="kt">JSON</span></code></pre>
 
                         </div>
+                      </div>
+                      <div class="slightly-smaller">
+                        <a href="https://github.com/mikezs/Tisander/blob/master/Source/JSON.swift#L297">Show on GitHub</a>
                       </div>
                     </section>
                   </div>
@@ -96,11 +154,10 @@
           </section>
         </section>
         <section id="footer">
-          <p>&copy; 2018 <a class="link" href="https://mikezs.github.io/Tisander" target="_blank" rel="external">Mike Bignell</a>. All rights reserved. (Last updated: 2018-07-05)</p>
-          <p>Generated by <a class="link" href="https://github.com/realm/jazzy" target="_blank" rel="external">jazzy ♪♫ v0.9.3</a>, a <a class="link" href="https://realm.io" target="_blank" rel="external">Realm</a> project.</p>
+          <p>&copy; 2026 <a class="link" href="https://mbignell.com" target="_blank" rel="external noopener">Mike Bignell</a>. All rights reserved. (Last updated: 2026-12-07)</p>
+          <p>Generated by <a class="link" href="https://github.com/realm/jazzy" target="_blank" rel="external noopener">jazzy ♪♫ v0.15.5</a>, a <a class="link" href="https://realm.io" target="_blank" rel="external noopener">Realm</a> project.</p>
         </section>
       </article>
     </div>
   </body>
-</div>
 </html>
